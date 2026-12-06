@@ -1,0 +1,384 @@
+<?php
+
+namespace App\Domain\Referral;
+
+use App\Models\Admin;
+use App\Models\BrandProfile;
+use App\Models\Deal;
+use App\Models\EnrollmentBonus;
+use App\Models\ReferralClaim;
+use App\Models\ReferralCode;
+use App\Models\ReferralCodeUse;
+use App\Models\ReferralLedger;
+use App\Models\ReferralPartnerHistory;
+use App\Models\ReferralPayout;
+use App\Models\User;
+use App\Support\Phone;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+
+/**
+ * Referral codes, signup binding, deal snapshots, ledger finalisation,
+ * partner reassignment, verified-claim activation and monthly payouts.
+ *
+ * Decay NEVER resets on a partner change: the deal number comes from
+ * the BRAND's completed-deal count (its ledger rows), never from a
+ * partner's tenure. Old ledger rows are never rewritten.
+ *
+ * Payouts are recording only (bKash/Nagad channel + external reference).
+ * No gateway call is made anywhere in this lane.
+ */
+final class ReferralLedgerService
+{
+    /** Terminal deal states that finalise a ledger row. */
+    public const TERMINAL_STATUSES = ['paid_out', 'completed'];
+
+    public function __construct(
+        private readonly ReferralService $referral,
+    ) {}
+
+    // ---------------------------------------------------------------- codes
+
+    public function issueCode(User $user, ?string $displayName = null): ReferralCode
+    {
+        $existing = ReferralCode::query()
+            ->where('user_id', $user->id)
+            ->where('status', ReferralCode::STATUS_ACTIVE)
+            ->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        do {
+            $code = $this->referral->generateCode($displayName ?? $user->name);
+        } while (ReferralCode::query()->where('code', $code)->exists());
+
+        return ReferralCode::create([
+            'user_id' => $user->id,
+            'code' => $code,
+            'status' => ReferralCode::STATUS_ACTIVE,
+        ]);
+    }
+
+    public function findCode(string $code): ?ReferralCode
+    {
+        return ReferralCode::query()
+            ->where('code', mb_strtoupper(trim($code)))
+            ->where('status', ReferralCode::STATUS_ACTIVE)
+            ->first();
+    }
+
+    // ------------------------------------------------------- signup binding
+
+    /**
+     * Called when a BrandProfile is first created (profiles lane — see
+     * INTEGRATION.md §5). Binds the signup code's owner as the brand's
+     * first referrer. Returns false when there is no code, the code is
+     * invalid, or the same person already holds a place for this brand.
+     */
+    public function bindBrandFromSignup(BrandProfile $brand, ?string $code): bool
+    {
+        if ($code === null || trim($code) === '') {
+            return false;
+        }
+
+        $brand->forceFill(['referred_by' => trim($code)])->save();
+
+        $referralCode = $this->findCode($code);
+
+        if ($referralCode === null) {
+            return false;
+        }
+
+        return $this->bindFirstReferrer($brand, $referralCode->user);
+    }
+
+    /**
+     * One-person-one-code: the same identity hash cannot hold two places
+     * for the same brand. Returns false when blocked.
+     */
+    public function bindFirstReferrer(BrandProfile $brand, User $referrer): bool
+    {
+        $identityHash = ReferralService::identityHash(
+            (int) $referrer->id,
+            Phone::normalize($referrer->phone),
+            $referrer->name,
+        );
+
+        if ($this->identityAlreadyPlaced($brand, $identityHash)) {
+            return false;
+        }
+
+        DB::transaction(function () use ($brand, $referrer, $identityHash) {
+            ReferralCodeUse::create([
+                'referral_code_id' => $this->issueCode($referrer)->id,
+                'brand_profile_id' => $brand->id,
+                'identity_hash' => $identityHash,
+                'role' => ReferralCodeUse::ROLE_FIRST,
+            ]);
+
+            $brand->forceFill([
+                'current_first_referrer_user_id' => $referrer->id,
+                'partner_since' => $brand->partner_since ?? now(),
+            ])->save();
+        });
+
+        return true;
+    }
+
+    private function identityAlreadyPlaced(BrandProfile $brand, string $identityHash): bool
+    {
+        return ReferralCodeUse::query()
+            ->where('brand_profile_id', $brand->id)
+            ->where('identity_hash', $identityHash)
+            ->exists();
+    }
+
+    // ------------------------------------------------------------ deal flow
+
+    /** Snapshot the brand's current partners onto the deal at creation. */
+    public function snapshotPartners(Deal $deal): void
+    {
+        $brand = BrandProfile::query()->where('user_id', $deal->brand_user_id)->first();
+
+        if ($brand === null) {
+            return;
+        }
+
+        $deal->forceFill([
+            'referral_first_user_id' => $brand->current_first_referrer_user_id,
+            'referral_position_user_id' => $brand->current_position_holder_user_id,
+            'referral_snapshot' => [
+                'brand_profile_id' => $brand->id,
+                'first_user_id' => $brand->current_first_referrer_user_id,
+                'position_user_id' => $brand->current_position_holder_user_id,
+                'snapshot_at' => now()->toIso8601String(),
+            ],
+        ])->save();
+    }
+
+    /**
+     * Finalise the ledger row when a deal reaches its terminal completed
+     * state. Idempotent: a second call for the same deal returns the
+     * existing row and writes nothing new.
+     */
+    public function recordCompletedDeal(Deal $deal): ?ReferralLedger
+    {
+        if (! in_array($deal->status, self::TERMINAL_STATUSES, true)) {
+            return null;
+        }
+
+        $existing = ReferralLedger::query()->where('deal_id', $deal->id)->first();
+
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $brand = BrandProfile::query()->where('user_id', $deal->brand_user_id)->first();
+
+        if ($brand === null) {
+            return null;
+        }
+
+        $dealNumber = $this->completedDealCount($brand) + 1;
+        $firstUserId = $deal->referral_first_user_id ?? $brand->current_first_referrer_user_id;
+        $positionUserId = $deal->referral_position_user_id ?? $brand->current_position_holder_user_id;
+
+        $split = $this->referral->split(
+            (int) $deal->amount_minor,
+            $dealNumber,
+            $firstUserId !== null,
+            $positionUserId !== null,
+        );
+
+        return DB::transaction(function () use ($deal, $brand, $dealNumber, $firstUserId, $positionUserId, $split) {
+            $ledger = ReferralLedger::create([
+                'deal_id' => $deal->id,
+                'brand_profile_id' => $brand->id,
+                'deal_number' => $dealNumber,
+                'amount_minor' => (int) $deal->amount_minor,
+                'currency' => $deal->currency ?? 'BDT',
+                'first_referrer_user_id' => $firstUserId,
+                'position_holder_user_id' => $positionUserId,
+                'first_bps' => $split->firstBps,
+                'position_bps' => $split->positionBps,
+                'first_minor' => $split->firstMinor,
+                'position_minor' => $split->positionMinor,
+                'total_minor' => $split->totalMinor(),
+                'platform_retained_minor' => $split->platformRetainedMinor(),
+                'status' => ReferralLedger::STATUS_FINALISED,
+                'finalised_at' => now(),
+            ]);
+
+            $this->maybeTriggerEnrollmentBonus($brand, $deal, $dealNumber, $firstUserId);
+
+            return $ledger;
+        });
+    }
+
+    /** The brand's completed-deal count, from its ledger rows. */
+    public function completedDealCount(BrandProfile $brand): int
+    {
+        return ReferralLedger::query()->where('brand_profile_id', $brand->id)->count();
+    }
+
+    // ------------------------------------------------------ enrolment bonus
+
+    /**
+     * One-time, first referrer only, on the brand's first completed deal.
+     * Amount is UNDECIDED (config 0): the row is still recorded with
+     * amount 0, status pending, and isPayable() false.
+     */
+    private function maybeTriggerEnrollmentBonus(BrandProfile $brand, Deal $deal, int $dealNumber, ?int $firstUserId): void
+    {
+        if ($dealNumber !== 1 || $firstUserId === null) {
+            return;
+        }
+
+        if (EnrollmentBonus::query()->where('brand_profile_id', $brand->id)->exists()) {
+            return;
+        }
+
+        EnrollmentBonus::create([
+            'brand_profile_id' => $brand->id,
+            'referrer_user_id' => $firstUserId,
+            'amount_minor' => (int) config('referral.enrollment_bonus_minor', 0),
+            'currency' => $deal->currency ?? 'BDT',
+            'status' => EnrollmentBonus::STATUS_PENDING,
+            'triggered_deal_id' => $deal->id,
+        ]);
+    }
+
+    // ------------------------------------------------- partner reassignment
+
+    /**
+     * Admin-only (the controller enforces the admin guard). The old
+     * partner keeps everything already earned; a history row is written;
+     * decay is untouched because it derives from the brand's deal count.
+     * The new holder cannot be the same person as the first referrer.
+     */
+    public function reassignPositionHolder(BrandProfile $brand, User $newHolder, Admin $admin, ?string $reason = null): void
+    {
+        $firstIdentity = $brand->current_first_referrer_user_id !== null
+            ? ReferralService::identityHash(
+                (int) $brand->current_first_referrer_user_id,
+                Phone::normalize(User::find($brand->current_first_referrer_user_id)?->phone),
+                (string) User::find($brand->current_first_referrer_user_id)?->name,
+            )
+            : null;
+
+        $newIdentity = ReferralService::identityHash(
+            (int) $newHolder->id,
+            Phone::normalize($newHolder->phone),
+            $newHolder->name,
+        );
+
+        if ($firstIdentity !== null && hash_equals($firstIdentity, $newIdentity)) {
+            throw new InvalidArgumentException('One person cannot hold both places for the same brand.');
+        }
+
+        DB::transaction(function () use ($brand, $newHolder, $admin, $reason) {
+            ReferralPartnerHistory::create([
+                'brand_profile_id' => $brand->id,
+                'partner_user_id' => $newHolder->id,
+                'previous_partner_user_id' => $brand->current_position_holder_user_id,
+                'changed_by_admin_id' => $admin->id,
+                'reason' => $reason,
+                'effective_from' => now(),
+            ]);
+
+            ReferralCodeUse::updateOrCreate(
+                [
+                    'brand_profile_id' => $brand->id,
+                    'identity_hash' => ReferralService::identityHash(
+                        (int) $newHolder->id,
+                        Phone::normalize($newHolder->phone),
+                        $newHolder->name,
+                    ),
+                ],
+                [
+                    'referral_code_id' => $this->issueCode($newHolder)->id,
+                    'role' => ReferralCodeUse::ROLE_POSITION,
+                ],
+            );
+
+            $brand->forceFill([
+                'current_position_holder_user_id' => $newHolder->id,
+                'partner_since' => now(),
+            ])->save();
+        });
+    }
+
+    // ------------------------------------------------------- verified claims
+
+    /**
+     * First verified claim wins: if the brand already has a first
+     * referrer, the claim is verified but changes nothing.
+     */
+    public function activateVerifiedClaim(ReferralClaim $claim): bool
+    {
+        $brand = $claim->brandProfile->refresh();
+
+        if ($brand->current_first_referrer_user_id !== null) {
+            return false;
+        }
+
+        $claimant = $claim->claimant;
+
+        return $this->bindFirstReferrer($brand, $claimant);
+    }
+
+    // -------------------------------------------------------------- payouts
+
+    /**
+     * Aggregate finalised ledger rows for one calendar month (YYYY-MM)
+     * into one payout row per payee. Safe to re-run: rows are created
+     * once per user + period and totals are recomputed from the ledger.
+     *
+     * @return EloquentCollection<int, ReferralPayout>
+     */
+    public function aggregateMonthlyPayouts(string $period): EloquentCollection
+    {
+        $start = $period.'-01 00:00:00';
+        $end = date('Y-m-01 00:00:00', strtotime($period.'-01 +1 month'));
+
+        $totals = ReferralLedger::query()
+            ->where('status', ReferralLedger::STATUS_FINALISED)
+            ->where('finalised_at', '>=', $start)
+            ->where('finalised_at', '<', $end)
+            ->get()
+            ->flatMap(fn (ReferralLedger $ledger) => array_filter([
+                [$ledger->first_referrer_user_id, $ledger->first_minor],
+                [$ledger->position_holder_user_id, $ledger->position_minor],
+            ], fn (array $pair) => $pair[0] !== null && $pair[1] > 0))
+            ->groupBy(fn (array $pair) => $pair[0])
+            ->map(fn ($pairs) => $pairs->sum(fn (array $pair) => $pair[1]));
+
+        $payouts = new EloquentCollection;
+
+        foreach ($totals as $userId => $totalMinor) {
+            $payouts->push(ReferralPayout::updateOrCreate(
+                ['user_id' => $userId, 'period_month' => $period],
+                ['total_minor' => $totalMinor, 'currency' => 'BDT', 'status' => ReferralPayout::STATUS_PENDING],
+            ));
+        }
+
+        return $payouts;
+    }
+
+    /** Record a payout as paid: channel + external reference only, no gateway call. */
+    public function markPayoutPaid(ReferralPayout $payout, string $channel, ?string $externalReference, Admin $admin): ReferralPayout
+    {
+        $payout->forceFill([
+            'payout_channel' => $channel,
+            'external_reference' => $externalReference,
+            'status' => ReferralPayout::STATUS_PAID,
+            'paid_at' => now(),
+            'paid_by_admin_id' => $admin->id,
+        ])->save();
+
+        return $payout->refresh();
+    }
+}

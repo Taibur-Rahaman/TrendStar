@@ -1,0 +1,240 @@
+<?php
+
+use App\Http\Controllers\Admin;
+use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Brand;
+use App\Http\Controllers\BrandAnalyticsController;
+use App\Http\Controllers\BulkHireController;
+use App\Http\Controllers\CampaignApplicationController;
+use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\ClippingCampaignController;
+use App\Http\Controllers\ClippingDealController;
+use App\Http\Controllers\ClippingSnapshotController;
+use App\Http\Controllers\CampaignPostController;
+use App\Http\Controllers\CrmIssueCommentController;
+use App\Http\Controllers\Creator;
+use App\Http\Controllers\CreatorController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DealChatController;
+use App\Http\Controllers\DealController;
+use App\Http\Controllers\DealDeliverableController;
+use App\Http\Controllers\DealDraftController;
+use App\Http\Controllers\DealPayoutController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\ModeController;
+use App\Http\Controllers\MyCreatorsController;
+use App\Http\Controllers\RetainerController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SocialAccountController;
+use App\Http\Controllers\SponsorMatchController;
+use App\Http\Controllers\SubscriptionController;
+use App\Http\Controllers\TriplePayController;
+use App\Http\Controllers\UgcLibraryController;
+use App\Http\Controllers\WhitelistingController;
+use Illuminate\Support\Facades\Route;
+
+// Public marketplace
+Route::get('/', HomeController::class)->name('home');
+Route::get('/creators', CreatorController::class)->name('creators.index');
+Route::get('/campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
+Route::get('/campaigns/{campaign}', [CampaignController::class, 'show'])->name('campaigns.show')->whereNumber('campaign');
+
+// UGC Library (public browse; sold-exclusive listings hidden)
+Route::get('/ugc', [UgcLibraryController::class, 'index'])->name('ugc.index');
+Route::get('/ugc/create', [UgcLibraryController::class, 'create'])->middleware('auth')->name('ugc.create');
+Route::get('/ugc/{listing}', [UgcLibraryController::class, 'show'])->name('ugc.show');
+
+// Clipping campaigns (public view; create is auth-only and must register first
+// so /clipping/campaigns/create is not swallowed by the {campaign} show route)
+Route::get('/clipping/campaigns/create', [ClippingCampaignController::class, 'create'])->middleware('auth')->name('clipping.campaigns.create');
+Route::get('/clipping/campaigns/{campaign}', [ClippingCampaignController::class, 'show'])->name('clipping.campaigns.show');
+
+// Marketplace accounts (email or phone + password)
+Route::middleware('guest')->group(function () {
+    Route::get('/register', [RegisterController::class, 'create'])->name('register');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:10,1');
+    Route::get('/login', [LoginController::class, 'create'])->name('login');
+    Route::post('/login', [LoginController::class, 'store']);
+});
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::get('/dashboard', DashboardController::class)->name('dashboard');
+    Route::post('/mode', [ModeController::class, 'update'])->name('mode.update');
+    Route::post('/campaigns/{campaign}/apply', [CampaignApplicationController::class, 'store'])->name('campaigns.apply');
+
+    // Lane J — Triple Pay, Whitelisting, Creator Ladder, Bulk Hire, Trusted Pair, Retainer
+    Route::get('/my-creators', [MyCreatorsController::class, 'index'])->name('my-creators.index');
+    Route::post('/my-creators/{pair}/rebook', [MyCreatorsController::class, 'rebook'])->name('my-creators.rebook');
+    Route::post('/deals/{deal}/promo-code', [TriplePayController::class, 'applyPromoCode'])->name('deals.promo-code.store');
+    Route::post('/deals/{deal}/whitelisting', [WhitelistingController::class, 'store'])->name('deals.whitelisting.store');
+    Route::post('/whitelisting/{license}/activate', [WhitelistingController::class, 'activate'])->name('whitelisting.activate');
+    Route::post('/campaigns/{campaign}/bulk-hire', [BulkHireController::class, 'store'])->name('campaigns.bulk-hire.store');
+    Route::post('/retainers', [RetainerController::class, 'store'])->name('retainers.store');
+    Route::post('/retainers/{retainer}/bill', [RetainerController::class, 'bill'])->name('retainers.bill');
+    Route::post('/deals/{deal}/deliverables', [DealDeliverableController::class, 'store'])->name('deals.deliverables.store');
+    Route::post('/deals/{deal}/deliverables/{deliverable}/request-revision', [DealDeliverableController::class, 'requestRevision'])->name('deals.deliverables.request-revision');
+
+    // Subscriptions (Brand Pro / Creator Boost / Sponsor Premium)
+    Route::get('/subscriptions', [SubscriptionController::class, 'index'])->name('subscriptions.index');
+    Route::post('/subscriptions', [SubscriptionController::class, 'store'])->name('subscriptions.store');
+    Route::post('/subscriptions/{subscription}/renew', [SubscriptionController::class, 'renew'])->name('subscriptions.renew');
+    Route::delete('/subscriptions/{subscription}', [SubscriptionController::class, 'destroy'])->name('subscriptions.destroy');
+
+    // Brand Pro analytics
+    Route::get('/brand/analytics', [BrandAnalyticsController::class, 'index'])->name('brand.analytics');
+
+    // Sponsor Premium Smart Match lists
+    Route::get('/sponsor/matches', [SponsorMatchController::class, 'index'])->name('sponsor.matches');
+
+    // Clipping pay-per-view
+    Route::post('/clipping/campaigns', [ClippingCampaignController::class, 'store'])->name('clipping.campaigns.store');
+    Route::post('/clipping/campaigns/{campaign}/apply', [ClippingDealController::class, 'apply'])->name('clipping.campaigns.apply');
+    Route::post('/clipping/campaigns/{campaign}/applications/{application}/hire', [ClippingDealController::class, 'hire'])->name('clipping.applications.hire');
+    Route::get('/clipping/deals/{deal}', [ClippingDealController::class, 'show'])->name('clipping.deals.show');
+    Route::post('/clipping/deals/{deal}/fund', [ClippingDealController::class, 'fund'])->name('clipping.deals.fund');
+    Route::post('/clipping/deals/{deal}/post-link', [ClippingDealController::class, 'submitPostLink'])->name('clipping.deals.post-link');
+    Route::post('/clipping/deals/{clipping}/snapshots', [ClippingSnapshotController::class, 'store'])->name('clipping.snapshots.store');
+
+    // UGC Library
+    Route::post('/ugc', [UgcLibraryController::class, 'store'])->name('ugc.store');
+    Route::post('/ugc/{listing}/buy', [UgcLibraryController::class, 'buy'])->name('ugc.buy');
+    Route::get('/ugc/licenses/{license}', [UgcLibraryController::class, 'showLicense'])->name('ugc.licenses.show');
+    Route::get('/ugc/licenses/{license}/download', [UgcLibraryController::class, 'download'])->name('ugc.download');
+    Route::get('/campaigns/create', [CampaignPostController::class, 'create'])->name('campaigns.create');
+    Route::post('/campaigns', [CampaignPostController::class, 'store'])->name('campaigns.store');
+    Route::post('/campaigns/{campaign}/applications/{application}/shortlist', [CampaignApplicationController::class, 'shortlist'])->name('campaigns.applications.shortlist');
+    Route::post('/campaigns/{campaign}/applications/{application}/reject', [CampaignApplicationController::class, 'reject'])->name('campaigns.applications.reject');
+    Route::post('/campaigns/{campaign}/applications/{application}/hire', [CampaignApplicationController::class, 'hire'])->name('campaigns.applications.hire');
+
+    // Connected social accounts (Lane K): optional, read-only OAuth.
+    Route::get('/social-accounts', [SocialAccountController::class, 'index'])->name('social-accounts.index');
+    Route::get('/social-accounts/connect/{platform}', [SocialAccountController::class, 'connect'])->name('social-accounts.connect');
+    Route::get('/social-accounts/callback/{platform}', [SocialAccountController::class, 'callback'])->name('social-accounts.callback');
+    Route::post('/social-accounts/{socialAccount}/disconnect', [SocialAccountController::class, 'disconnect'])->name('social-accounts.disconnect');
+
+    Route::get('/deals/{deal}', [DealController::class, 'show'])->name('deals.show');
+    Route::post('/deals/{deal}/fund', [DealController::class, 'fund'])->name('deals.fund');
+    Route::post('/deals/{deal}/draft', [DealDraftController::class, 'store'])->name('deals.draft.store');
+    Route::post('/deals/{deal}/draft/review', [DealDraftController::class, 'review'])->name('deals.draft.review');
+    Route::post('/deals/{deal}/final-link', [DealDraftController::class, 'finalLink'])->name('deals.final-link');
+    Route::get('/deals/{deal}/payout', [DealPayoutController::class, 'show'])->name('deals.payout');
+    Route::post('/deals/{deal}/payout/method', [DealPayoutController::class, 'storeMethod'])->name('deals.payout.method');
+    // Lane K: rail selection (PATCH) + non-escrow receipt confirmation.
+    // MERGE: K's confirm route keeps the name deals.payout.confirm; Lane C's
+    // per-payout escrow route is renamed deals.payouts.confirm (its URI has
+    // /payouts/{payout}/) — no C test uses the old name (they use literal URIs).
+    Route::patch('/deals/{deal}/payout', [DealPayoutController::class, 'update'])->name('deals.payout.update');
+    Route::post('/deals/{deal}/payout/confirm', [DealPayoutController::class, 'confirmReceipt'])->name('deals.payout.confirm');
+    Route::post('/deals/{deal}/payouts/{payout}/confirm', [DealPayoutController::class, 'confirm'])->name('deals.payouts.confirm');
+    Route::post('/deals/{deal}/reviews', [ReviewController::class, 'store'])->name('deals.reviews.store');
+    Route::get('/chat/{conversation}', [DealChatController::class, 'show'])->name('deals.chat');
+    Route::post('/chat/{conversation}/messages', [DealChatController::class, 'store'])->name('deals.chat.messages');
+    Route::post('/chat/{conversation}/messages/{message}/report', [DealChatController::class, 'report'])->name('deals.chat.report');
+
+    // Brand CRM + disputes (Lane D)
+    Route::prefix('brand')->name('brand.')->group(function () {
+        Route::get('/crm', [Brand\CrmIssueController::class, 'index'])->name('crm.index');
+        Route::get('/crm/create', [Brand\CrmIssueController::class, 'create'])->name('crm.create');
+        Route::post('/crm', [Brand\CrmIssueController::class, 'store'])->name('crm.store');
+        Route::get('/crm/{issue}', [Brand\CrmIssueController::class, 'show'])->name('crm.show');
+        Route::patch('/crm/{issue}', [Brand\CrmIssueController::class, 'update'])->name('crm.update');
+        Route::get('/disputes', [Brand\DisputeController::class, 'index'])->name('disputes.index');
+        Route::get('/disputes/create', [Brand\DisputeController::class, 'create'])->name('disputes.create');
+        Route::post('/disputes', [Brand\DisputeController::class, 'store'])->name('disputes.store');
+        Route::get('/disputes/{dispute}', [Brand\DisputeController::class, 'show'])->name('disputes.show');
+    });
+
+    // Creator bio verification + CRM (Lane D)
+    Route::prefix('creator')->name('creator.')->group(function () {
+        Route::get('/bio', [Creator\BioVerificationController::class, 'index'])->name('bio.index');
+        Route::post('/bio', [Creator\BioVerificationController::class, 'store'])->name('bio.store');
+        Route::get('/bio/{bioVerification}', [Creator\BioVerificationController::class, 'show'])->name('bio.show');
+        Route::post('/bio/{bioVerification}/check', [Creator\BioVerificationController::class, 'check'])->name('bio.check');
+        Route::post('/bio/{bioVerification}/proof', [Creator\BioVerificationController::class, 'submitProof'])->name('bio.proof');
+        Route::get('/crm', [Creator\CrmIssueController::class, 'index'])->name('crm.index');
+        Route::get('/crm/{issue}', [Creator\CrmIssueController::class, 'show'])->name('crm.show');
+    });
+
+    // Shared CRM comment thread (brand + creator; admins use the admin route).
+    Route::post('/crm/issues/{issue}/comments', [CrmIssueCommentController::class, 'store'])->name('crm.comments.store');
+});
+
+// Admin: separate login, separate guard
+Route::prefix('admin')->name('admin.')->group(function () {
+    Route::middleware('guest:admin')->group(function () {
+        Route::get('/login', [Admin\AuthController::class, 'create'])->name('login');
+        Route::post('/login', [Admin\AuthController::class, 'store']);
+    });
+
+    Route::middleware('auth:admin')->group(function () {
+        Route::get('/', Admin\DashboardController::class)->name('dashboard');
+        Route::post('/logout', [Admin\AuthController::class, 'destroy'])->name('logout');
+        Route::post('/reviews/{review}/remove', [AdminReviewController::class, 'remove'])->name('reviews.remove');
+
+        // Clipping admin: rate floors + fake-view / deletion flags (no admin UI pages in this lane).
+        Route::post('/clipping-rate-floors', [Admin\ClippingAdminController::class, 'storeFloor'])->name('clipping-rate-floors.store');
+        Route::post('/clipping-deals/{clipping}/flag', [Admin\ClippingAdminController::class, 'flag'])->name('clipping-deals.flag');
+
+        // Lane D: verification queue (bio, phone, payout)
+        Route::get('/verification', [Admin\VerificationQueueController::class, 'index'])->name('verification.index');
+        Route::get('/verification/bio/{bioVerification}', [Admin\VerificationQueueController::class, 'show'])->name('verification.show');
+        Route::post('/verification/approve', [Admin\VerificationQueueController::class, 'approve'])->name('verification.approve');
+        Route::post('/verification/reject', [Admin\VerificationQueueController::class, 'reject'])->name('verification.reject');
+
+        // Lane D: CRM
+        Route::get('/crm', [Admin\CrmIssueController::class, 'index'])->name('crm.index');
+        Route::get('/crm/{issue}', [Admin\CrmIssueController::class, 'show'])->name('crm.show');
+        Route::patch('/crm/{issue}', [Admin\CrmIssueController::class, 'update'])->name('crm.update');
+        Route::post('/crm/{issue}/assign', [Admin\CrmIssueController::class, 'assign'])->name('crm.assign');
+        Route::post('/crm/issues/{issue}/comments', [CrmIssueCommentController::class, 'store'])->name('crm.comments.store');
+
+        // Lane D: disputes
+        Route::get('/disputes', [Admin\DisputeController::class, 'index'])->name('disputes.index');
+        Route::get('/disputes/{dispute}', [Admin\DisputeController::class, 'show'])->name('disputes.show');
+        Route::patch('/disputes/{dispute}', [Admin\DisputeController::class, 'update'])->name('disputes.update');
+        Route::post('/disputes/{dispute}/note', [Admin\DisputeController::class, 'note'])->name('disputes.note');
+
+        // Lane D: campaign / payment monitor (read-only)
+        Route::get('/monitor', [Admin\CampaignMonitorController::class, 'index'])->name('monitor.index');
+        Route::get('/monitor/deals/{deal}', [Admin\CampaignMonitorController::class, 'show'])->name('monitor.show');
+
+        // Lane D: fake-review removal
+        Route::get('/reviews', [Admin\ReviewModerationController::class, 'index'])->name('reviews.index');
+        Route::delete('/reviews/{review}', [Admin\ReviewModerationController::class, 'destroy'])->name('reviews.destroy');
+
+        // Lane D: commission settings (money values display-only)
+        Route::get('/settings/commission', [Admin\CommissionSettingsController::class, 'index'])->name('settings.commission.index');
+        Route::patch('/settings/commission', [Admin\CommissionSettingsController::class, 'update'])->name('settings.commission.update');
+
+        // Lane D: bio verification review
+        Route::get('/bio', [Admin\BioVerificationController::class, 'index'])->name('bio.index');
+        Route::get('/bio/{bioVerification}', [Admin\BioVerificationController::class, 'show'])->name('bio.show');
+        Route::post('/bio/{bioVerification}/verify', [Admin\BioVerificationController::class, 'verify'])->name('bio.verify');
+        Route::post('/bio/{bioVerification}/reject', [Admin\BioVerificationController::class, 'reject'])->name('bio.reject');
+        Route::post('/bio/recheck', [Admin\BioVerificationController::class, 'recheck'])->name('bio.recheck');
+
+        // Lane D: admin-only ledger + partner history
+        // Lane G partner routes come FIRST: /ledger/brand/{brand} must match
+        // before /ledger/{ledger} swallows 'brand' as a ledger id.
+        Route::get('/ledger/brand/{brand}', [Admin\ReferralLedgerController::class, 'partner'])->name('referral.partner.show');
+        Route::post('/ledger/brand/{brand}/partner', [Admin\ReferralLedgerController::class, 'reassignPartner'])->name('referral.partner.reassign');
+        Route::get('/ledger', [Admin\ReferralLedgerController::class, 'index'])->name('ledger.index');
+        Route::get('/ledger/{ledger}', [Admin\ReferralLedgerController::class, 'show'])->name('ledger.show');
+        Route::post('/ledger/{ledger}/mark-paid', [Admin\ReferralLedgerController::class, 'markPaid'])->name('ledger.mark-paid');
+        Route::get('/partners', [Admin\ReferralPartnerController::class, 'index'])->name('partners.index');
+        Route::get('/partners/{brand}', [Admin\ReferralPartnerController::class, 'show'])->name('partners.show');
+        Route::post('/partners', [Admin\ReferralPartnerController::class, 'store'])->name('partners.store');
+    });
+});
+
+// Lane G: hidden referral programme routes (invite link, my-code, claims,
+// source attribution, admin claims/payouts/ledger). The ledger index/show
+// URLs are already served by Lane D's routes above; the referral file's
+// copies share the same URLs and names under admin.referral.*.
+require __DIR__.'/referral.php';
+
+// Lane I: live selling / page takeover + challenge campaigns + gifting/seeding.
+require __DIR__.'/live_challenge_gifting.php';

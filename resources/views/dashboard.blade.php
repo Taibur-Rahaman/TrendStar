@@ -1,0 +1,56 @@
+<x-app-shell title="Dashboard">
+    @php $isBrand = $mode === \App\Enums\Mode::Brand; @endphp
+    <div class="hd">
+        <div>
+            <div class="lbl">{{ now()->setTimezone(config('trendstar.business_timezone'))->format('l, F j') }}</div>
+            <h1 style="margin-top:4px">Hi, {{ \Illuminate\Support\Str::of($user->name)->before(' ') }}</h1>
+        </div>
+        @if ($isBrand)
+            <a class="btn gh" href="{{ route('creators.index') }}"><x-icon name="search" :size="16" />Find creators</a>
+        @else
+            <a class="btn or" href="{{ route('campaigns.index') }}"><x-icon name="compass" :size="16" />Find campaigns</a>
+        @endif
+    </div>
+
+    <div class="k3">
+        @if ($isBrand)
+            <div class="glass kpi"><span class="lbl">Platform fee for brands</span><div class="v">{{ config('trendstar.brand_fee_percent') }}%</div><div class="s">You pay the creator's rate, nothing extra</div></div>
+            <div class="glass kpi"><span class="lbl">Your campaigns</span><div class="v">{{ $myCampaigns->count() }}</div><div class="s">Posting opens in the next release</div></div>
+            <div class="glass kpi"><span class="lbl">Draft review window</span><div class="v">{{ config('trendstar.draft_review_hours') }}h</div><div class="s">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h</div></div>
+        @else
+            <div class="glass kpi"><span class="lbl">Applications sent</span><div class="v">{{ $myApplications->count() }}</div><div class="s">Latest five shown below</div></div>
+            <div class="glass kpi"><span class="lbl">TrendStar commission</span><div class="v">{{ config('trendstar.creator_commission_percent') }}%</div><div class="s">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month</div></div>
+            <div class="glass kpi"><span class="lbl">Payout hold</span><div class="v">{{ config('trendstar.payout_hold_days') }} days</div><div class="s">Starts when the brand approves</div></div>
+        @endif
+    </div>
+
+    <div class="glass panel" style="margin-top:16px">
+        <h3>Your deals</h3>
+        @forelse ($myDeals as $deal)
+            <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px">
+                <a class="b" href="{{ route('deals.show', $deal) }}">{{ $deal->title }} ({{ $deal->reference }})</a>
+                <span class="pill or">{{ ucfirst(str_replace('_', ' ', $deal->status)) }}@if ($deal->payout_release_at) · {{ $deal->holdDaysRemaining() }} days left @endif</span>
+            </div>
+        @empty
+            <div class="empty" style="margin-top:14px">No deals yet.</div>
+        @endforelse
+    </div>
+
+    <div class="glass panel" style="margin-top:16px">
+        @if ($isBrand)
+            <h3>Your campaigns</h3>
+            @forelse ($myCampaigns as $c)
+                <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $c) }}">{{ $c->title }}</a><span class="pill gr">{{ ucfirst($c->status) }}</span></div>
+            @empty
+                <div class="empty" style="margin-top:14px">No campaigns yet. Campaign posting, shortlists and escrow arrive in the next release.</div>
+            @endforelse
+        @else
+            <h3>Your applications</h3>
+            @forelse ($myApplications as $a)
+                <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $a->campaign) }}">{{ $a->campaign->title }}</a><span class="pill or">{{ ucfirst($a->status) }}</span></div>
+            @empty
+                <div class="empty" style="margin-top:14px">You haven't applied to anything yet. <a href="{{ route('campaigns.index') }}" style="color:var(--or-d);font-weight:550">Browse live campaigns</a></div>
+            @endforelse
+        @endif
+    </div>
+</x-app-shell>

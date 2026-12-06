@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Enums\Mode;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+/** Placeholder dashboards. Full Creator and Brand dashboards arrive in a later brief. */
+class DashboardController extends Controller
+{
+    public function __invoke(Request $request): View
+    {
+        $user = $request->user();
+
+        return view('dashboard', [
+            'user' => $user,
+            'mode' => $user->active_mode ?? Mode::Creator,
+            'myCampaigns' => $user->campaigns()->latest()->take(5)->get(),
+            'myApplications' => $user->applications()->with('campaign')->latest()->take(5)->get(),
+            'myDeals' => $user->dealsAsBrand()->orWhere('creator_user_id', $user->id)
+                ->latest()->take(5)->get(),
+        ]);
+    }
+}

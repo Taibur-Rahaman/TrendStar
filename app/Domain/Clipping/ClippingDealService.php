@@ -1,0 +1,241 @@
+<?php
+
+namespace App\Domain\Clipping;
+
+use App\Domain\Deals\DealTimeline;
+use App\Domain\Deals\MonthlyDealCounter;
+use App\Domain\Money\CommissionCalculator;
+use App\Models\Campaign;
+use App\Models\CampaignApplication;
+use App\Models\ClippingDeal;
+use App\Models\ClippingViewSnapshot;
+use App\Models\Deal;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use RuntimeException;
+
+/**
+ * Clipping deal flow (Brief 1 base, no gateway calls):
+ *  brand posts campaign (rate >= floor) -> bio-verified creator applies ->
+ *  brand hires (Deal source=clipping + ClippingDeal) -> brand funds escrow ->
+ *  creator posts + submits post link (30-day window starts) -> snapshots ->
+ *  finalize at window end (Deal -> in_hold, payout +7d) -> release.
+ */
+final class ClippingDealService
+{
+    public function createCampaign(User $brand, array $data): Campaign
+    {
+        $rateMinor = (int) $data['rate_per_1000_minor'];
+        $category = (string) $data['category'];
+
+        if (! RateFloorResolver::meetsFloor($category, $rateMinor)) {
+            throw new InvalidArgumentException(
+                'Rate is below the minimum rate for '.$category.' ('.RateFloorResolver::floorFor($category).' minor per 1,000 views).'
+            );
+        }
+
+        $budgetMinor = (int) $data['budget_minor'];
+
+        return $brand->campaigns()->create([
+            'title' => $data['title'],
+            'brief' => $data['brief'] ?? null,
+            'category' => $category,
+            'budget_min_minor' => $budgetMinor,
+            'budget_max_minor' => $budgetMinor,
+            'currency' => $data['currency'] ?? config('trendstar.default_currency'),
+            'deadline' => $data['deadline'] ?? null,
+            'status' => 'open',
+            'is_clipping' => true,
+            'clipping_rate_per_1000_minor' => $rateMinor,
+            'clipping_video_url' => $data['video_url'] ?? null,
+            'clipping_video_path' => $data['video_path'] ?? null,
+        ]);
+    }
+
+    /** Only bio-verified creators (verification = bio_code / connected) may apply. */
+    public function apply(Campaign $campaign, User $creator, ?string $message = null): CampaignApplication
+    {
+        if (! $campaign->is_clipping) {
+            throw new InvalidArgumentException('This campaign is not a clipping campaign.');
+        }
+
+        $profile = $creator->creatorProfile;
+
+        if ($profile === null || ! $profile->isVerified()) {
+            throw new InvalidArgumentException('Only creators with a verified handle can apply to clipping campaigns.');
+        }
+
+        $application = $campaign->applications()->make([
+            'quoted_rate_minor' => (int) $campaign->clipping_rate_per_1000_minor,
+            'message' => $message,
+        ]);
+        // user_id is not fillable on CampaignApplication; set it directly.
+        $application->user_id = $creator->id;
+        $application->save();
+
+        return $application;
+    }
+
+    public function hire(Campaign $campaign, CampaignApplication $application): Deal
+    {
+        if (! $campaign->is_clipping) {
+            throw new InvalidArgumentException('This campaign is not a clipping campaign.');
+        }
+        if ((int) $application->campaign_id !== (int) $campaign->id) {
+            throw new InvalidArgumentException('Application does not belong to this campaign.');
+        }
+        if ($application->status === 'hired') {
+            throw new InvalidArgumentException('This application was already hired.');
+        }
+
+        return DB::transaction(function () use ($campaign, $application) {
+            $budgetMinor = (int) $campaign->budget_max_minor;
+
+            $deal = Deal::create([
+                'reference' => 'TS-'.Str::upper(Str::random(10)),
+                'campaign_id' => $campaign->id,
+                'brand_user_id' => $campaign->user_id,
+                'creator_user_id' => $application->user_id,
+                'title' => $campaign->title,
+                'source' => 'clipping',
+                'amount_minor' => $budgetMinor,
+                'currency' => $campaign->currency,
+                'status' => 'awaiting_escrow',
+            ]);
+
+            // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
+            // partners onto the deal.
+            app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+
+            ClippingDeal::create([
+                'deal_id' => $deal->id,
+                'campaign_id' => $campaign->id,
+                'video_url' => $campaign->clipping_video_url,
+                'video_path' => $campaign->clipping_video_path,
+                'rate_per_1000_minor' => (int) $campaign->clipping_rate_per_1000_minor,
+                'category' => $campaign->category,
+                'budget_minor' => $budgetMinor,
+                'currency' => $campaign->currency,
+            ]);
+
+            $application->forceFill(['status' => 'hired'])->save();
+
+            return $deal;
+        });
+    }
+
+    /** Escrow funding. No gateway charge here — the gateway lane charges at fund. */
+    public function fund(Deal $deal): Deal
+    {
+        if ($deal->status !== 'awaiting_escrow') {
+            throw new InvalidArgumentException('Only a deal awaiting escrow can be funded.');
+        }
+
+        $deal->forceFill(['status' => 'funded', 'funded_at' => now()])->save();
+
+        return $deal;
+    }
+
+    /** Creator posts on their own page and submits the link: the 30-day window starts. */
+    public function submitPostLink(Deal $deal, string $postUrl, ?CarbonInterface $now = null): ClippingDeal
+    {
+        $clipping = $deal->clippingDeal
+            ?? throw new InvalidArgumentException('This deal is not a clipping deal.');
+
+        if ($deal->status !== 'funded') {
+            throw new InvalidArgumentException('The post link can only be submitted after the brand funds escrow.');
+        }
+        if ($clipping->isPosted()) {
+            throw new InvalidArgumentException('The post link was already submitted.');
+        }
+
+        $now = $now ?? now();
+        $windowEnd = CarbonImmutable::instance($now)->addDays(ClippingEarnings::windowDays());
+
+        $clipping->forceFill([
+            'post_url' => $postUrl,
+            'posted_at' => $now,
+            'view_window_start' => $now,
+            'view_window_end' => $windowEnd,
+        ])->save();
+
+        $deal->forceFill(['status' => 'posted'])->save();
+
+        return $clipping->fresh();
+    }
+
+    public function recordSnapshot(ClippingDeal $clipping, int $viewsTotal, string $source = 'api', ?CarbonInterface $readAt = null): ClippingViewSnapshot
+    {
+        return $clipping->snapshots()->create([
+            'views_total' => $viewsTotal,
+            'source' => $source,
+            'read_at' => $readAt ?? now(),
+        ]);
+    }
+
+    /**
+     * Finalize a posted deal whose 30-day window has ended.
+     * Earnings are capped at budget; 30% commission, 10% cashback from the
+     * creator's 2nd deal of the month (clipping counts toward the monthly
+     * count). Deal -> in_hold, payout release = +7 days.
+     */
+    public function finalize(ClippingDeal $clipping, ?CarbonInterface $now = null): ?Deal
+    {
+        $now = $now ?? now();
+        $deal = $clipping->deal;
+
+        if (! $clipping->isPosted() || $deal->status !== 'posted') {
+            return null;
+        }
+        if (! $clipping->windowHasEnded($now)) {
+            return null;
+        }
+        if ($clipping->fake_view_flagged) {
+            return null;
+        }
+
+        return DB::transaction(function () use ($clipping, $deal, $now) {
+            $views = ClippingEarnings::countedViews($clipping, $now);
+            $earnings = ClippingEarnings::earningsMinor($clipping, $now);
+
+            $dealNumber = MonthlyDealCounter::nextNumberFor((int) $deal->creator_user_id, $now);
+            $split = CommissionCalculator::fromConfig()->split($earnings, $dealNumber);
+
+            $clipping->forceFill([
+                'views_counted' => $views,
+                'earned_amount_minor' => $earnings,
+            ])->save();
+
+            $deal->forceFill([
+                'status' => 'in_hold',
+                'amount_minor' => $earnings,
+                'commission_minor' => $split->commissionMinor,
+                'platform_cut_minor' => $split->commissionMinor,
+                'cashback_minor' => $split->cashbackMinor,
+                'creator_net_minor' => $split->creatorNetMinor,
+                'approved_at' => $now,
+                'payout_release_at' => DealTimeline::payoutReleaseAt($now),
+            ])->save();
+
+            return $deal->fresh();
+        });
+    }
+
+    /** Posted deals whose window has ended. Used by `clipping:finalize-due`. */
+    public static function dueForFinalize(?CarbonInterface $now = null)
+    {
+        $now = $now ?? now();
+
+        return ClippingDeal::query()
+            ->whereNotNull('posted_at')
+            ->where('view_window_end', '<=', $now)
+            ->where('fake_view_flagged', false)
+            ->whereHas('deal', fn ($q) => $q->where('status', 'posted'))
+            ->with('deal')
+            ->get();
+    }
+}

@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Domain\Subscriptions\SubscriptionPlan;
+use App\Domain\Subscriptions\SubscriptionService;
+use App\Models\Subscription;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+use InvalidArgumentException;
+
+class SubscriptionController extends Controller
+{
+    public function index(Request $request): View
+    {
+        return view('subscriptions.index', [
+            'plans' => SubscriptionPlan::cases(),
+            'subscriptions' => $request->user()->subscriptions()->latest()->get(),
+            'categories' => config('trendstar.categories'),
+        ]);
+    }
+
+    public function store(Request $request, SubscriptionService $service): RedirectResponse
+    {
+        $data = $request->validate([
+            'plan' => ['required', Rule::enum(SubscriptionPlan::class)],
+            'niche' => ['nullable', 'string', 'max:40'],
+        ]);
+
+        $plan = SubscriptionPlan::from($data['plan']);
+
+        try {
+            $service->subscribe(
+                $request->user(),
+                $plan,
+                array_filter(['niche' => $data['niche'] ?? null]),
+            );
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['plan' => $e->getMessage()]);
+        }
+
+        return redirect()->route('subscriptions.index')
+            ->with('status', "Subscribed to {$plan->label()}.");
+    }
+
+    public function renew(Request $request, Subscription $subscription, SubscriptionService $service): RedirectResponse
+    {
+        abort_unless($subscription->user_id === $request->user()->id, 403);
+
+        $service->renew($subscription);
+
+        return redirect()->route('subscriptions.index')
+            ->with('status', "Your {$subscription->plan->label()} subscription was renewed.");
+    }
+
+    public function destroy(Request $request, Subscription $subscription, SubscriptionService $service): RedirectResponse
+    {
+        abort_unless($subscription->user_id === $request->user()->id, 403);
+
+        $service->cancel($subscription);
+
+        return redirect()->route('subscriptions.index')
+            ->with('status', "Your {$subscription->plan->label()} subscription will end on {$subscription->ends_at->format('M j, Y')}.");
+    }
+}
