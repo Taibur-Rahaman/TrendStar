@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Http\Controllers\Controller;
 use App\Models\ReferralPayout;
+use App\Services\Admin\AdminAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -50,6 +51,11 @@ class ReferralPayoutController extends Controller
             $data['external_reference'] ?? null,
             $request->user('admin'),
         );
+
+        AdminAudit::log($request->user('admin'), 'referral.payout_mark_paid', ReferralPayout::class, $payout->id, [
+            'payout_channel' => $data['payout_channel'],
+            'external_reference' => $data['external_reference'] ?? null,
+        ], $request->ip());
 
         return redirect()->route('admin.referral.payouts.index')
             ->with('status', 'Payout marked paid.');

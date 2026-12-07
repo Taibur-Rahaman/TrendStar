@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnforceAccountStanding;
 use App\Support\Phone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,6 +46,15 @@ class LoginController extends Controller
             RateLimiter::hit($key, 60);
             throw ValidationException::withMessages([
                 'login' => 'These details do not match an account.',
+            ]);
+        }
+
+        // Brief 8a: banned and suspended accounts cannot sign in.
+        $user = Auth::user();
+        if ($user->isLoginBlocked()) {
+            Auth::guard('web')->logout();
+            throw ValidationException::withMessages([
+                'login' => EnforceAccountStanding::blockedMessage($user),
             ]);
         }
 

@@ -30,6 +30,8 @@ class User extends Authenticatable
             'active_mode' => Mode::class,
             'deleted_at' => 'datetime',
             'notification_preferences' => 'array',
+            'moderation_until' => 'datetime',
+            'moderated_at' => 'datetime',
         ];
     }
 
@@ -117,6 +119,71 @@ class User extends Authenticatable
     public function ugcLicenses(): HasMany
     {
         return $this->hasMany(UgcLicense::class, 'brand_user_id');
+    }
+
+    /**
+     * Account standing set by an admin (Brief 8a). A suspension whose end
+     * date has passed counts as lifted, so it ends on its own.
+     */
+    public function standing(): ?string
+    {
+        // Read raw attributes: a freshly created model has no such keys
+        // yet, and strict mode would throw on a missing attribute.
+        $status = $this->attributes['moderation_status'] ?? null;
+
+        if ($status === 'suspended') {
+            $until = array_key_exists('moderation_until', $this->attributes) ? $this->moderation_until : null;
+            if ($until !== null && $until->isPast()) {
+                return null;
+            }
+        }
+
+        return in_array($status, ['banned', 'suspended', 'held'], true) ? $status : null;
+    }
+
+    /** Banned, or suspended and the suspension has not ended. */
+    public function isLoginBlocked(): bool
+    {
+        return in_array($this->standing(), ['banned', 'suspended'], true);
+    }
+
+    /** On hold: may sign in and look around, may not post, apply, hire or be paid out. */
+    public function isHeld(): bool
+    {
+        return $this->standing() === 'held';
+    }
+
+    /** @return array<int, int> ids of every account currently on hold (Brief 8a payout block). */
+    public static function heldIds(): array
+    {
+        return static::query()->where('moderation_status', 'held')->pluck('id')->map(fn ($id) => (int) $id)->all();
+    }
+
+    /** The invite code this account signed up with, if any (Brief 8c). */
+    public function signupInviteCode(): ?string
+    {
+        return $this->attributes['signup_invite_code'] ?? null;
+    }
+
+    /**
+     * Light view (Brief 8c): someone who signed up through an invite link
+     * and has neither a profile nor a deal yet sees only the invite area.
+     */
+    public function isInviteLight(): bool
+    {
+        $code = $this->signupInviteCode();
+        if ($code === null || $code === '') {
+            return false;
+        }
+
+        if ($this->creatorProfile()->exists() || $this->brandProfile()->exists()) {
+            return false;
+        }
+
+        return ! Deal::query()
+            ->where('brand_user_id', $this->id)
+            ->orWhere('creator_user_id', $this->id)
+            ->exists();
     }
 
     public function isInMode(Mode $mode): bool

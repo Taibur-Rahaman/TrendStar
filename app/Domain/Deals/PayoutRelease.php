@@ -4,6 +4,7 @@ namespace App\Domain\Deals;
 
 use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
+use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -29,9 +30,11 @@ final class PayoutRelease
             ->get();
 
         $released = collect();
+        // Brief 8a: a creator on hold gets no payout release.
+        $heldIds = User::heldIds();
 
         foreach ($due as $deal) {
-            if (self::isBlocked($deal)) {
+            if (in_array((int) $deal->creator_user_id, $heldIds, true) || self::isBlocked($deal)) {
                 continue;
             }
 
@@ -52,6 +55,10 @@ final class PayoutRelease
 
     public static function isBlocked(Deal $deal): bool
     {
+        if (in_array((int) $deal->creator_user_id, User::heldIds(), true)) {
+            return true;
+        }
+
         $clipping = $deal->clippingDeal;
 
         if ($clipping === null) {

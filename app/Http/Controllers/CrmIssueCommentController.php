@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\BrandProfile;
 use App\Models\CrmIssue;
+use App\Services\Admin\AdminAudit;
 use App\Services\Crm\CrmIssueService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,9 @@ class CrmIssueCommentController extends Controller
         $admin = auth('admin')->user();
         if ($admin) {
             $service->addComment($issue, $admin, $data['body'], (bool) ($data['is_internal'] ?? false));
+            AdminAudit::log($admin, 'crm.comment', CrmIssue::class, $issue->id, [
+                'is_internal' => (bool) ($data['is_internal'] ?? false),
+            ], $request->ip());
 
             return redirect()->route('admin.crm.show', $issue)->with('status', 'Reply added.');
         }

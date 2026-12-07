@@ -132,6 +132,7 @@ class ReferralServiceTest extends TestCase
 
         $this->assertMatchesRegularExpression('/^TS-[A-Z]+-\d{4}$/', $code);
         $this->assertStringStartsWith('TS-RAHIM-', $code);
-        $this->assertStringEndsWith('/r/'.$code, $this->service->shareLink($code));
+        $this->assertStringEndsWith('/'.$code, $this->service->shareLink($code));
+        $this->assertStringNotContainsString('/r/', $this->service->shareLink($code));
     }
 }

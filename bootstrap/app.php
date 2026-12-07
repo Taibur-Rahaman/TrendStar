@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnforceAccountStanding;
 use App\Http\Middleware\EnsureSourceAnswered;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -16,6 +17,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'source-answered' => EnsureSourceAnswered::class,
         ]);
+
+        // Brief 8a: banned / suspended accounts are signed out, held
+        // accounts become read-only. Runs on every web request.
+        $middleware->appendToGroup('web', EnforceAccountStanding::class);
 
         // Admin pages send guests to the admin login, everything else to the marketplace login.
         $middleware->redirectGuestsTo(

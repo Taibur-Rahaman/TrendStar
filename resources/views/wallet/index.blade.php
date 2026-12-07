@@ -1,6 +1,6 @@
 <x-app-shell title="Wallet" active="Wallet">
     <div class="hd"><div><div class="lbl">Money</div><h1 style="margin-top:4px">Wallet</h1></div></div>
-    <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+    <div class="k4">
         <div class="glass kpi"><span class="lbl">In {{ config('trendstar.payout_hold_days') }}-day hold</span><div class="v num">{{ \App\Support\Money::format($totals['in_hold']) }}</div><div class="s">Released after the hold ends</div></div>
         <div class="glass kpi"><span class="lbl">Ready to pay out</span><div class="v num">{{ \App\Support\Money::format($totals['ready']) }}</div><div class="s">Going to your payout method</div></div>
         <div class="glass kpi"><span class="lbl">Paid out</span><div class="v num">{{ \App\Support\Money::format($totals['paid']) }}</div><div class="s">All time</div></div>

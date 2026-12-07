@@ -1,6 +1,6 @@
 <x-app-shell title="Subscriptions" active="Subscriptions">
 <div class="wrap" style="padding-bottom:48px">
-    <div class="h-sec" style="margin-top:20px"><h2>Subscriptions</h2><span class="mute sm">Monthly plans — no commission, no extra fees</span></div>
+    <div class="h-sec" style="margin-top:20px"><h2>Subscriptions</h2><span class="mute sm">Monthly plans with no extra fees</span></div>
 
     <div class="grid grid3" style="grid-template-columns:repeat(3,1fr)">
         @foreach ($plans as $plan)

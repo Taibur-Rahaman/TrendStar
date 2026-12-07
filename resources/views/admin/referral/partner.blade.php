@@ -7,8 +7,10 @@
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
     <div class="hd"><div><div class="lbl">Admin</div><h1 style="margin-top:4px">Partner — {{ $brand->company_name }}</h1></div></div>
+    @include('admin.partials.nav')
+    <x-flash />
 
-    <div class="glass panel" style="max-width:720px">
+    <div class="glass panel" style="max-width:720px;margin-top:16px">
         <div class="row sb"><span class="mute">Brand owner</span><span class="b">{{ $brand->user?->name ?? '—' }}</span></div>
         <div class="row sb" style="margin-top:8px"><span class="mute">Signed up with code</span><span class="mono">{{ $brand->referred_by ?? '—' }}</span></div>
         <div class="row sb" style="margin-top:8px"><span class="mute">Current arrangement since</span><span>{{ $brand->partner_since?->format('j M Y') ?? '—' }}</span></div>

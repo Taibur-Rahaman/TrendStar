@@ -11,6 +11,7 @@ use App\Models\Deal;
 use App\Models\DealMilestone;
 use App\Models\EscrowHold;
 use App\Models\Payout;
+use App\Models\User;
 use App\Models\WalletLedgerEntry;
 use InvalidArgumentException;
 
@@ -123,13 +124,16 @@ final class EscrowService
     public function releaseDeal(Deal $deal): array
     {
         $now = now();
+        // Brief 8a: a creator on hold gets no payout release. Their
+        // payouts stay queued and go out once the hold is lifted.
+        $heldIds = User::heldIds();
         $holds = 0;
         foreach ($deal->escrowHolds()->where('status', 'held')->get() as $hold) {
             $hold->forceFill(['status' => 'released', 'released_at' => $now])->save();
             $holds++;
         }
         $payouts = 0;
-        foreach ($deal->payouts()->where('status', 'queued')->get() as $payout) {
+        foreach ($deal->payouts()->where('status', 'queued')->whereNotIn('user_id', $heldIds)->get() as $payout) {
             $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
             if ($payout->deal_milestone_id) {
                 DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
@@ -186,13 +190,16 @@ final class EscrowService
     public function releaseDue(): array
     {
         $now = now();
+        // Brief 8a: nothing is released for a creator on hold.
+        $heldIds = User::heldIds();
         $holds = 0;
-        foreach (EscrowHold::query()->where('status', 'held')->whereNotNull('release_at')->where('release_at', '<=', $now)->get() as $hold) {
+        foreach (EscrowHold::query()->where('status', 'held')->whereNotNull('release_at')->where('release_at', '<=', $now)
+            ->whereDoesntHave('deal', fn ($q) => $q->whereIn('creator_user_id', $heldIds))->get() as $hold) {
             $hold->forceFill(['status' => 'released', 'released_at' => $now])->save();
             $holds++;
         }
         $payouts = 0;
-        foreach (Payout::query()->where('status', 'queued')->whereNotNull('hold_release_at')->where('hold_release_at', '<=', $now)->get() as $payout) {
+        foreach (Payout::query()->where('status', 'queued')->whereNotNull('hold_release_at')->where('hold_release_at', '<=', $now)->whereNotIn('user_id', $heldIds)->get() as $payout) {
             $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
             if ($payout->deal_milestone_id) {
                 DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
@@ -208,6 +215,9 @@ final class EscrowService
     {
         if (! $payout->isReleasable()) {
             throw new InvalidArgumentException('This payout is still on hold.');
+        }
+        if (in_array((int) $payout->user_id, User::heldIds(), true)) {
+            throw new InvalidArgumentException('This account is on hold, so payouts are paused.');
         }
         $payout->forceFill(['status' => 'paid_out', 'paid_out_at' => now()])->save();
         if ($payout->deal_milestone_id) {

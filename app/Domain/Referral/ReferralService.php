@@ -107,6 +107,7 @@ final class ReferralService
 
     public function shareLink(string $code): string
     {
-        return rtrim((string) config('app.url'), '/').'/r/'.$code;
+        // Brief 8c: a neutral root path (APP_URL/{CODE}). /r/{code} still works.
+        return rtrim((string) config('app.url'), '/').'/'.$code;
     }
 }

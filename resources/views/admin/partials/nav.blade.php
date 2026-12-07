@@ -12,10 +12,18 @@
         ['users', 'Partners', route('admin.partners.index')],
         ['check', 'Claims', route('admin.referral.claims.index')],
         ['gift', 'Payouts', route('admin.referral.payouts.index')],
+        ['user', 'Users', route('admin.users.index')],
+        ['megaphone', 'Campaigns', route('admin.campaigns.index')],
+        ['badge-check', 'Subscriptions', route('admin.subscriptions.index')],
+        ['settings', 'Platform settings', route('admin.settings.platform.index')],
+        ['film', 'Rate floors', route('admin.clipping.floors')],
+        ['circle-alert', 'Clipping flags', route('admin.clipping.flags')],
+        ['key-round', 'Admins', route('admin.admins.index')],
+        ['clock', 'Audit log', route('admin.audit.index')],
     ];
 @endphp
 <nav class="tabs" style="margin-top:16px;flex-wrap:wrap" aria-label="Admin">
     @foreach ($adminNav as [$icon, $label, $href])
-        <a href="{{ $href }}" style="text-decoration:none"><span class="{{ request()->fullUrlIs($href.'*') ? 'on' : '' }}" style="display:inline-flex;align-items:center;gap:6px"><x-icon :name="$icon" :size="14" />{{ $label }}</span></a>
+        <a href="{{ $href }}" style="text-decoration:none"><span class="{{ ($href === route('admin.dashboard') ? request()->url() === $href : request()->fullUrlIs($href.'*')) ? 'on' : '' }}" style="display:inline-flex;align-items:center;gap:6px"><x-icon :name="$icon" :size="14" />{{ $label }}</span></a>
     @endforeach
 </nav>

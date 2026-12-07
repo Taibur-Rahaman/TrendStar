@@ -208,12 +208,116 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 .panel{padding:20px}
 .panel h3{font-size:15.5px;letter-spacing:-.02em}
 .k3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+
+/* Brief 8c: Invite & Earn */
+.k4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.invite-hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;background:linear-gradient(135deg,rgba(243,106,29,.10),rgba(255,255,255,.6) 60%)}
+.invite-link{background:rgba(255,255,255,.75);border:1px solid var(--line2);border-radius:14px;padding:16px}
+.invite-steps{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:12px}
+.invite-steps li{display:flex;gap:12px;align-items:flex-start}
+.invite-step-n{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--or-t);color:var(--or-d);font-weight:600;font-size:12.5px}
 .hd{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:22px}
 .hd h1{font-size:28px;letter-spacing:-.04em}
 .lockbox{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:rgba(15,15,20,.04);color:var(--ink2);font-size:13.5px}
 .pagin{display:flex;gap:6px;justify-content:center;margin-top:24px}
 @media (max-width:1100px){.hero{grid-template-columns:1fr}.hero>div:last-child{display:none}.grid5{grid-template-columns:repeat(3,1fr)!important}.grid3{grid-template-columns:1fr 1fr!important}.how{grid-template-columns:1fr 1fr}.top .tx{display:none}}
 @media (max-width:720px){.top{gap:10px;padding:0 14px}.top .search{display:none}.top .gh{display:none}.grid5{grid-template-columns:1fr 1fr!important}.grid3,.cta,.how{grid-template-columns:1fr!important}.hero{padding:28px 22px}.hero h1{font-size:36px}.wrap{padding:0 16px}.side{display:none}.main{padding:20px 16px}.k3{grid-template-columns:1fr}}
+
+/* ---------------------------------------------------------------------------
+   Brief 7: phone layout. Audited at 360 / 390 / 430px. Desktop is unchanged:
+   everything below is either hidden above 720px or inside a phone breakpoint.
+   ------------------------------------------------------------------------- */
+.menu-btn,.side-head,.nav-scrim{display:none}
+.tabs button{white-space:nowrap}
+@media (max-width:720px){
+  .top .tx.keep{display:inline-flex}
+  .top{height:auto;min-height:60px;gap:8px;padding:8px 12px;flex-wrap:wrap}
+  .top>.logo{margin-right:auto}
+  .top .icb{width:40px;height:40px}
+  .menu-btn{display:grid}
+  .top .pill{display:none}
+  .top>.av{display:none}
+  .top a.icb[aria-label="Messages"]{display:none}
+  .top .post-btn{font-size:0;gap:0;width:40px;height:40px;padding:0;justify-content:center}
+  .mode button{height:34px;padding:0 10px;font-size:12.5px}
+  .top .top-search{order:10;flex:1 0 100%!important;min-width:0;margin:0}
+  .top .top-search .search{display:flex;height:42px;min-width:0}
+  .top .search .q{min-width:0;padding:0 12px}
+  .top .search .sf{padding:0 8px;flex:none}
+  .top .search select{max-width:92px}
+  .top .search .go{width:46px}
+
+  /* sidebar becomes a slide-in drawer */
+  .side{display:flex;position:fixed;top:0;left:0;bottom:0;z-index:60;width:min(300px,86vw);min-height:0;overflow-y:auto;
+    padding:12px 12px calc(16px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);
+    backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+    box-shadow:0 20px 60px rgba(15,15,20,.25);transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility .22s}
+  .nav-open .side{transform:none;visibility:visible}
+  .side-head{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 10px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  .side .nav{height:46px}
+  .nav-scrim{display:block;position:fixed;inset:0;z-index:55;background:rgba(15,15,20,.32);opacity:0;pointer-events:none;transition:opacity .2s}
+  .nav-open .nav-scrim{opacity:1;pointer-events:auto}
+  body.nav-open{overflow:hidden}
+
+  .main{padding:18px 14px 32px}
+  .hd{flex-wrap:wrap;gap:12px;align-items:flex-start}
+  .hd h1{font-size:24px}
+  .h-sec{flex-wrap:wrap;gap:8px 12px}
+  .h-sec>.row{flex-wrap:wrap;gap:8px 12px;min-width:0;max-width:100%}
+  .tabs{max-width:100%;min-width:0;flex:1 1 100%;overflow-x:auto;scrollbar-width:none}
+  .tabs::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+  .chips{overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:12px 16px 6px}
+  .chip{height:36px}
+
+  /* wide tables scroll inside their own box instead of widening the page */
+  .main table,.wrap table{display:block;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+
+  /* tap targets and no iOS zoom-on-focus */
+  .btn{height:auto;min-height:42px}
+  .btn.sm{min-height:38px}
+  input,select,textarea,.inp{font-size:16px}
+  input[type=checkbox],input[type=radio]{width:20px;height:20px;flex:none}
+  .check{min-height:40px}
+  .tabs button{min-height:38px}
+  .h-sec .lnk,.foot nav a{display:inline-flex;align-items:center;min-height:40px}
+
+  /* filter bars on /campaigns and /creators */
+  .filter-bar{flex-wrap:wrap}
+  .filter-bar input[name=q]{flex:1 0 100%;max-width:none!important}
+  .filter-bar input[name=budget_max]{flex:1;min-width:0;max-width:none!important}
+  .filter-search{width:100%!important;flex:1 0 100%;height:44px!important}
+  .filter-search .q{padding:0 14px}
+
+  .grid{min-width:0}
+  .grid>*{min-width:0}
+  .cta>div{padding:24px 20px}
+  .foot{flex-wrap:wrap;gap:14px}
+  .foot nav{flex-wrap:wrap;gap:14px}
+  .auth{padding:24px 14px}
+  .auth-card{padding:24px 20px}
+
+  /* Brief 8: invite area and admin screens */
+  .k4{grid-template-columns:1fr 1fr;gap:12px}
+  .k4 .kpi{padding:14px}
+  .k4 .kpi .v{font-size:20px}
+  /* public creator profile: six stat tiles become two columns */
+  .ro-stats{grid-template-columns:1fr 1fr!important}
+  .invite-hero{grid-template-columns:1fr;gap:16px}
+  [data-settings-grid]{grid-template-columns:1fr!important}
+  .admin-wrap .grid{grid-template-columns:1fr!important}
+  .admin-wrap .filter-bar .inp{width:100%!important;max-width:none!important;flex:1 1 100%}
+  .admin-wrap td form.row .inp{width:100%!important}
+}
+@media (max-width:480px){
+  .top:has(.mode)>.logo{font-size:0;gap:0}
+  .grid5{grid-template-columns:1fr!important}
+  .grid5 .th{aspect-ratio:16/11!important}
+  .hero{padding:24px 18px}
+  .hero h1{font-size:32px}
+  .trust{flex-direction:column;gap:10px}
+  .intent{grid-template-columns:1fr}
+  .kv{gap:8px}
+}
 
 /* Photo slots: tonal placeholders until a creator uploads real portfolio media */
 .tone-beauty{background:radial-gradient(60% 70% at 30% 35%,#F7C9B6 0%,transparent 60%),radial-gradient(50% 60% at 75% 70%,#C97C6B 0%,transparent 70%),radial-gradient(30% 30% at 80% 20%,#FFF1E6 0%,transparent 70%),linear-gradient(135deg,#E9A98F,#8E4A3F)}

@@ -23,7 +23,7 @@
     {{-- Lane K: payout rail selection (record + route only, no live money). --}}
     <div class="glass panel" style="margin-top:16px;padding:24px">
         <h3>Payout method</h3>
-        <p class="mute" style="margin-top:6px">Choose how the creator is paid for "{{ $deal->title }}". Amount: {{ \App\Support\Money::format((int) $deal->amount_minor, $deal->currency ?? 'BDT') }}. Commission and referral math are identical on every rail; only the route differs.</p>
+        <p class="mute" style="margin-top:6px">Choose how the creator is paid for "{{ $deal->title }}". Amount: {{ \App\Support\Money::format((int) $deal->amount_minor, $deal->currency ?? 'BDT') }}. Fees and earnings are the same on every rail; only the route differs.</p>
         @if (session('status'))
             <div style="margin-top:12px">{{ session('status') }}</div>
         @endif

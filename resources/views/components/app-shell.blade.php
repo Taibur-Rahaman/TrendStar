@@ -18,10 +18,23 @@
         $isBrand
             ? ['shield', 'Disputes', route('brand.disputes.index')]
             : ['message-square', 'Support', route('creator.crm.index')],
+        ['gift', 'Invite & Earn', route('invite.index')],
     ];
+    // Brief 8c light view: joined through an invite link with no profile
+    // and no deal yet, so only the invite area and profile set-up show.
+    if ($user->isInviteLight()) {
+        $nav = [
+            ['gift', 'Invite & Earn', route('invite.index')],
+            $isBrand
+                ? ['briefcase', 'Brand profile', route('brand.profile.edit')]
+                : ['user', 'My profile', route('creator.profile.edit')],
+        ];
+    }
 @endphp
 <x-layouts.base :title="$title">
     <header class="top">
+        {{-- Brief 7: phone menu button (hidden on desktop by CSS) --}}
+        <button type="button" class="icb menu-btn" aria-label="Open menu" aria-controls="app-nav" aria-expanded="false" data-nav-open><x-icon name="menu" /></button>
         <x-logo />
         <form action="{{ $isBrand ? route('creators.index') : route('campaigns.index') }}" method="get" class="search" style="margin-left:72px;width:440px;flex:none" role="search">
             <label class="q"><x-icon name="search" :size="16" /><span class="sr">Search</span>
@@ -36,7 +49,7 @@
         </div>
         @if ($isBrand)
             <span class="pill blue" style="height:24px">Brand mode</span>
-            <a class="btn or" href="{{ route('campaigns.create') }}"><x-icon name="plus" :size="16" />Post campaign</a>
+            <a class="btn or post-btn" href="{{ route('campaigns.create') }}" aria-label="Post campaign"><x-icon name="plus" :size="16" />Post campaign</a>
         @else
             <span class="pill or" style="height:24px">Creator mode</span>
         @endif
@@ -46,7 +59,9 @@
         <x-avatar :initials="$user->initials()" :seed="$user->id" />
     </header>
     <div class="shell">
-        <nav class="side" aria-label="Main">
+        <nav class="side" id="app-nav" aria-label="Main">
+            {{-- Brief 7: drawer header, shown only when the sidebar is a phone drawer --}}
+            <div class="side-head"><x-logo /><button type="button" class="icb" aria-label="Close menu" data-nav-close><x-icon name="x" /></button></div>
             @foreach ($nav as [$icon, $label, $href])
                 <a class="nav {{ $label === $active ? 'on' : '' }}" href="{{ $href }}"><x-icon :name="$icon" />{{ $label }}</a>
             @endforeach
@@ -60,4 +75,23 @@
             {{ $slot }}
         </main>
     </div>
+    <div class="nav-scrim" data-nav-close aria-hidden="true"></div>
+    <script>
+        // Brief 7: open / close the sidebar drawer on phones. No dependencies.
+        (() => {
+            const body = document.body;
+            const opener = document.querySelector('[data-nav-open]');
+            const nav = document.getElementById('app-nav');
+            if (!opener || !nav) return;
+            const set = (open) => {
+                body.classList.toggle('nav-open', open);
+                opener.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open) { nav.querySelector('.nav')?.focus(); } else { opener.focus(); }
+            };
+            opener.addEventListener('click', () => set(true));
+            document.querySelectorAll('[data-nav-close]').forEach((el) => el.addEventListener('click', () => set(false)));
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.classList.contains('nav-open')) set(false); });
+            window.matchMedia('(min-width: 721px)').addEventListener('change', (e) => { if (e.matches && body.classList.contains('nav-open')) set(false); });
+        })();
+    </script>
 </x-layouts.base>

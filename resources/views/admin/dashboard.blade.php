@@ -8,6 +8,9 @@
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
     <div class="hd"><div><div class="lbl">Admin · {{ auth('admin')->user()->name }}</div><h1 style="margin-top:4px">Platform overview</h1></div></div>
+    @include('admin.partials.nav')
+    <x-flash />
+    <div style="height:16px"></div>
     <div class="k3">
         @foreach ($stats as $label => $value)
             <div class="glass kpi"><span class="lbl">{{ $label }}</span><div class="v num">{{ number_format($value) }}</div></div>

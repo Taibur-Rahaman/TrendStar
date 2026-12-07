@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Domain\Referral\ReferralLedgerService;
 use App\Enums\Mode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterRequest;
@@ -32,6 +33,13 @@ class RegisterController extends Controller
             'password' => $data['password'],
             'active_mode' => $data['intent'],
         ]);
+
+        // Brief 8c: keep the invite code the visitor arrived with, so the
+        // light view and the brand binding still work in a later session.
+        $invite = $request->session()->get('signup_referral_code');
+        if (is_string($invite) && app(ReferralLedgerService::class)->findCode($invite) !== null) {
+            $user->forceFill(['signup_invite_code' => mb_strtoupper(trim($invite))])->save();
+        }
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -9,6 +9,7 @@ use App\Domain\Social\SocialApiClient;
 use App\Domain\Social\TrendScoreService;
 use App\Models\Admin;
 use App\Services\Admin\CommissionSettings;
+use App\Services\Admin\PlatformSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Gate;
@@ -46,6 +47,9 @@ class AppServiceProvider extends ServiceProvider
         // file defaults. No-op when the table/DB is missing (migrations,
         // fresh install), so boot never fails on settings.
         CommissionSettings::applyOverrides();
+
+        // Brief 8b: admin-edited platform settings (non-money), same idea.
+        PlatformSettings::applyOverrides();
 
         // Admin-account management (create/disable admin) is super-admin
         // only (Batch 2, admin QA #76). The management UI/routes are

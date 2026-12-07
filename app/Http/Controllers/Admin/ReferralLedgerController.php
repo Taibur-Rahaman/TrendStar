@@ -8,6 +8,7 @@ use App\Models\BrandProfile;
 use App\Models\ReferralLedger;
 use App\Models\ReferralPartnerHistory;
 use App\Models\User;
+use App\Services\Admin\AdminAudit;
 use App\Services\Admin\ReferralLedgerService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,12 +69,19 @@ class ReferralLedgerController extends Controller
             'reason' => ['nullable', 'string', 'max:500'],
         ]);
 
+        $previous = $brand->current_position_holder_user_id;
+
         $ledger->reassignPositionHolder(
             $brand,
             User::findOrFail($data['partner_user_id']),
             $request->user('admin'),
             $data['reason'] ?? null,
         );
+
+        AdminAudit::log($request->user('admin'), 'referral.partner_reassign', BrandProfile::class, $brand->id, [
+            'position_holder_user_id' => [$previous, (int) $data['partner_user_id']],
+            'reason' => $data['reason'] ?? null,
+        ], $request->ip());
 
         return redirect()->route('admin.referral.partner.show', $brand)
             ->with('status', 'Partner updated. Past amounts are unchanged.');

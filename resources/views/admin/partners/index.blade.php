@@ -20,42 +20,11 @@
     @endisset
 
     <div class="glass panel" style="margin-top:16px;max-width:720px">
-        <h3>Assign a partner</h3>
-        <form method="post" action="{{ route('admin.partners.store') }}" novalidate>
-            @csrf
-            <div class="fld">
-                <label for="brand_profile_id">Brand</label>
-                <select class="inp" id="brand_profile_id" name="brand_profile_id" required>
-                    @foreach ($brands as $brand)
-                        <option value="{{ $brand->id }}" @selected(isset($selectedBrand) && $selectedBrand->id === $brand->id)>{{ $brand->company_name }}</option>
-                    @endforeach
-                </select>
-                @error('brand_profile_id')<div class="ferr">{{ $message }}</div>@enderror
-            </div>
-            <div class="fld">
-                <label for="partner_user_id">Partner (user ID)</label>
-                <input class="inp" id="partner_user_id" name="partner_user_id" type="number" min="1" value="{{ old('partner_user_id') }}" required>
-                @error('partner_user_id')<div class="ferr">{{ $message }}</div>@enderror
-            </div>
-            <div class="fld">
-                <label for="partner_role">Role</label>
-                <select class="inp" id="partner_role" name="partner_role">
-                    <option value="first_referrer">First referrer</option>
-                    <option value="position_holder">Position holder</option>
-                </select>
-                @error('partner_role')<div class="ferr">{{ $message }}</div>@enderror
-            </div>
-            <div class="fld">
-                <label for="from_date">From date</label>
-                <input class="inp" id="from_date" name="from_date" type="date" value="{{ old('from_date', now()->toDateString()) }}" required>
-                @error('from_date')<div class="ferr">{{ $message }}</div>@enderror
-            </div>
-            <div class="fld">
-                <label for="change_reason">Reason</label>
-                <input class="inp" id="change_reason" name="change_reason" value="{{ old('change_reason') }}">
-            </div>
-            <button class="btn or" type="submit" style="margin-top:20px">Assign partner</button>
-        </form>
+        <h3>Change a partner</h3>
+        <p class="sm mute" style="margin-top:8px">Partners are changed on each brand's own partner page. Pick a brand below. Past deals keep the partner they had, and the per-deal rate keeps following the brand's deal count.</p>
+        @isset($selectedBrand)
+            <a class="btn or" style="margin-top:14px" href="{{ route('admin.referral.partner.show', $selectedBrand) }}">Open partner page for {{ $selectedBrand->company_name }}</a>
+        @endisset
     </div>
 
     <div class="glass panel" style="margin-top:16px">
@@ -76,7 +45,8 @@
         <h3>Brands</h3>
         @forelse ($brands as $brand)
             <div style="padding:10px 0;border-top:1px solid var(--line)">
-                <a href="{{ route('admin.partners.show', $brand) }}">{{ $brand->company_name }}</a>
+                <a href="{{ route('admin.referral.partner.show', $brand) }}">{{ $brand->company_name }}</a>
+                <a class="sm mute" style="margin-left:10px" href="{{ route('admin.partners.show', $brand) }}">History</a>
             </div>
         @empty
             <p class="mute" style="padding:12px 0">No brands yet.</p>

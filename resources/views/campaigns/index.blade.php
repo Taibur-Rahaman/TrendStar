@@ -1,7 +1,7 @@
 <x-layouts.base title="Live campaigns">
 <x-guest-topbar />
 <div class="wrap" style="padding-bottom:48px">
-    <form method="get" action="{{ route('campaigns.index') }}" class="row gap8" role="search" style="margin-bottom:16px">
+    <form method="get" action="{{ route('campaigns.index') }}" class="row gap8 filter-bar" role="search" style="margin-bottom:16px">
         <input class="inp" type="search" name="q" value="{{ $q ?? '' }}" placeholder="Search campaigns" style="max-width:320px">
         <input class="inp" type="number" name="budget_max" value="{{ $budget_max ?? '' }}" placeholder="Max budget (BDT)" min="100" style="max-width:180px">
         <button class="btn or" type="submit">Search</button>

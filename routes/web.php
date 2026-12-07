@@ -23,12 +23,13 @@ use App\Http\Controllers\DealDeliverableController;
 use App\Http\Controllers\DealDraftController;
 use App\Http\Controllers\DealPayoutController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Invite\InviteController;
 use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\ModeController;
 use App\Http\Controllers\MyCreatorsController;
 use App\Http\Controllers\RetainerController;
-use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\SponsorMatchController;
 use App\Http\Controllers\SubscriptionController;
@@ -199,7 +200,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/', Admin\DashboardController::class)->name('dashboard');
         Route::post('/logout', [Admin\AuthController::class, 'destroy'])->name('logout');
 
-        // Clipping admin: rate floors + fake-view / deletion flags (no admin UI pages in this lane).
+        // Clipping admin: rate floors + fake-view / deletion flags (pages: admin.clipping.*).
         Route::post('/clipping-rate-floors', [Admin\ClippingAdminController::class, 'storeFloor'])->name('clipping-rate-floors.store');
         Route::post('/clipping-deals/{clipping}/flag', [Admin\ClippingAdminController::class, 'flag'])->name('clipping-deals.flag');
 
@@ -252,6 +253,46 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/partners', [Admin\ReferralPartnerController::class, 'index'])->name('partners.index');
         Route::get('/partners/{brand}', [Admin\ReferralPartnerController::class, 'show'])->name('partners.show');
         Route::post('/partners', [Admin\ReferralPartnerController::class, 'store'])->name('partners.store');
+
+        // Brief 8a: users (#70-73)
+        Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
+        Route::get('/users/{user}', [Admin\UserController::class, 'show'])->name('users.show');
+        Route::post('/users/{user}/moderate', [Admin\UserController::class, 'moderate'])->name('users.moderate');
+        Route::post('/users/{user}/lift', [Admin\UserController::class, 'lift'])->name('users.lift');
+
+        // Brief 8a: deal controls (#66-68)
+        Route::get('/deals/{deal}', [Admin\DealControlController::class, 'show'])->name('deals.show');
+        Route::post('/deals/{deal}/payment-status', [Admin\DealControlController::class, 'paymentStatus'])->name('deals.payment-status');
+        Route::post('/deals/{deal}/draft/approve', [Admin\DealControlController::class, 'approveDraft'])->name('deals.draft.approve');
+        Route::post('/deals/{deal}/draft/reject', [Admin\DealControlController::class, 'rejectDraft'])->name('deals.draft.reject');
+        Route::post('/deals/{deal}/clear-flag', [Admin\DealControlController::class, 'clearFlag'])->name('deals.clear-flag');
+        Route::post('/payouts-release-due', [Admin\DealControlController::class, 'releaseDue'])->name('payouts.release-due');
+
+        // Brief 8a: campaigns (#69)
+        Route::get('/campaigns', [Admin\CampaignAdminController::class, 'index'])->name('campaigns.index');
+        Route::get('/campaigns/{campaign}', [Admin\CampaignAdminController::class, 'edit'])->name('campaigns.edit');
+        Route::patch('/campaigns/{campaign}', [Admin\CampaignAdminController::class, 'update'])->name('campaigns.update');
+
+        // Brief 8a: admin accounts (#74, #75, #77) — managing others is super-admin only
+        Route::get('/admins', [Admin\AdminAccountController::class, 'index'])->name('admins.index');
+        Route::post('/admins', [Admin\AdminAccountController::class, 'store'])->name('admins.store');
+        Route::post('/admins/{admin}/disable', [Admin\AdminAccountController::class, 'disable'])->whereNumber('admin')->name('admins.disable');
+        Route::post('/admins/{admin}/enable', [Admin\AdminAccountController::class, 'enable'])->whereNumber('admin')->name('admins.enable');
+        Route::post('/admins/{admin}/password', [Admin\AdminAccountController::class, 'resetPassword'])->whereNumber('admin')->name('admins.password');
+        Route::post('/account/password', [Admin\AdminAccountController::class, 'changeOwnPassword'])->name('account.password');
+
+        // Brief 8a: audit log (#78)
+        Route::get('/audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
+
+        // Brief 8b: platform settings, subscriptions, clipping pages (#64, #65)
+        Route::get('/settings/platform', [Admin\PlatformSettingsController::class, 'index'])->name('settings.platform.index');
+        Route::patch('/settings/platform/{group}', [Admin\PlatformSettingsController::class, 'update'])->name('settings.platform.update');
+        Route::get('/subscriptions', [Admin\SubscriptionAdminController::class, 'index'])->name('subscriptions.index');
+        Route::post('/subscriptions/grant', [Admin\SubscriptionAdminController::class, 'grant'])->name('subscriptions.grant');
+        Route::post('/subscriptions/{subscription}/cancel', [Admin\SubscriptionAdminController::class, 'cancel'])->name('subscriptions.cancel');
+        Route::post('/subscriptions/{subscription}/refund', [Admin\SubscriptionAdminController::class, 'refund'])->name('subscriptions.refund');
+        Route::get('/clipping/rate-floors', [Admin\ClippingAdminController::class, 'floors'])->name('clipping.floors');
+        Route::get('/clipping/flags', [Admin\ClippingAdminController::class, 'flags'])->name('clipping.flags');
     });
 });
 
@@ -263,3 +304,12 @@ require __DIR__.'/referral.php';
 
 // Lane I: live selling / page takeover + challenge campaigns + gifting/seeding.
 require __DIR__.'/live_challenge_gifting.php';
+
+// Brief 8c: "Invite & Earn" area (both modes) and the neutral share link.
+Route::middleware('auth')->get('/invite', [InviteController::class, 'show'])->name('invite.index');
+
+// APP_URL/{CODE}, e.g. /TS-RAKIB-4821. Registered last and constrained to
+// the code shape, so it can never shadow another page.
+Route::get('/{code}', [InviteController::class, 'visit'])
+    ->where('code', '(?i:'.preg_quote((string) config('referral.code_prefix', 'TS'), '/').')-[A-Za-z]{1,12}-[0-9]{4}')
+    ->name('invite.visit');

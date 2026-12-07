@@ -63,7 +63,7 @@ class BioVerificationController extends Controller
     }
 
     /** Expire stale codes and queue re-check notifications for due badges. */
-    public function recheck(BioVerificationService $service): RedirectResponse
+    public function recheck(Request $request, BioVerificationService $service): RedirectResponse
     {
         $expired = $service->expireStale();
         $due = $service->dueForRecheck();
@@ -76,6 +76,11 @@ class BioVerificationController extends Controller
                 $notified++;
             }
         }
+
+        AdminAudit::log($request->user('admin'), 'bio.recheck_run', null, null, [
+            'expired' => $expired,
+            'notified' => $notified,
+        ], $request->ip());
 
         return redirect()->route('admin.bio.index')->with('status', "Re-check run: {$expired} code(s) expired, {$notified} creator(s) notified.");
     }

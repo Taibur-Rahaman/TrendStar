@@ -46,6 +46,16 @@
         @endif
     </div>
 
+    {{-- Brief 8c: the invite area, reachable from both dashboards --}}
+    <div class="glass panel row gap16" id="invite-card" style="margin-top:16px;flex-wrap:wrap">
+        <x-icon name="gift" />
+        <div style="flex:1;min-width:200px">
+            <div class="b">Invite & Earn</div>
+            <div class="xs mute">Bring a brand to TrendStar with your link and earn on its completed deals.</div>
+        </div>
+        <a class="btn gh" href="{{ route('invite.index') }}"><x-icon name="arrow-right" :size="16" />Open Invite & Earn</a>
+    </div>
+
     <div class="glass panel" style="margin-top:16px">
         <h3>Your deals</h3>
         @forelse ($myDeals as $deal)

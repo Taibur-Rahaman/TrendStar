@@ -7,13 +7,13 @@
     <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="btn gh sm" type="submit"><x-icon name="log-out" :size="14" />Sign out</button></form>
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
-    <div class="hd"><div><div class="lbl">Admin · Read-only</div><h1 style="margin-top:4px">Campaign and payment monitor</h1></div></div>
+    <div class="hd"><div><div class="lbl">Admin · Monitor</div><h1 style="margin-top:4px">Campaign and payment monitor</h1></div></div>
     @include('admin.partials.nav')
     <x-flash />
 
     @isset($selectedDeal)
         <div class="glass panel" style="margin-top:16px;max-width:720px">
-            <h3>Deal {{ $selectedDeal->reference }}</h3>
+            <div class="row sb" style="gap:10px;flex-wrap:wrap"><h3>Deal {{ $selectedDeal->reference }}</h3><a class="btn gh sm" href="{{ route('admin.deals.show', $selectedDeal) }}"><x-icon name="sliders-horizontal" :size="14" />Deal controls</a></div>
             <p class="mute sm" style="margin-top:8px">{{ $selectedDeal->title }} · Amount: {{ \App\Support\Money::format((int) $selectedDeal->amount_minor, $selectedDeal->currency) }} · Status: {{ $selectedDeal->status }}</p>
             @if ($identityFlag)
                 <p style="margin-top:12px"><span class="pill bad">Shared identity flag</span> <span class="sm">{{ $identityReason }}</span></p>
@@ -61,7 +61,7 @@
         <h3>Campaigns</h3>
         @forelse ($campaigns as $campaign)
             <div style="padding:12px 0;border-top:1px solid var(--line)">
-                <span class="b">{{ $campaign->title }}</span>
+                <a class="b" href="{{ route('admin.campaigns.edit', $campaign) }}">{{ $campaign->title }}</a>
                 <span class="sm mute"> · {{ $campaign->owner->name ?? '—' }} · {{ $campaign->status }} · {{ \App\Support\Money::range((int) $campaign->budget_min_minor, (int) $campaign->budget_max_minor, $campaign->currency) }}</span>
             </div>
         @empty

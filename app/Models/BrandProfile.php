@@ -41,6 +41,10 @@ class BrandProfile extends Model
                 $code = null;
             }
 
+            // Brief 8c: fall back to the code stored at registration when
+            // the brand profile is made in a later session.
+            $code ??= User::query()->whereKey($profile->user_id)->value('signup_invite_code');
+
             app(ReferralLedgerService::class)
                 ->bindBrandFromSignup($profile, $code);
         });

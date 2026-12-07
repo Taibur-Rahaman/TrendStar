@@ -16,7 +16,7 @@
 
     @if ($full)
         <div class="row gap10" style="margin-bottom:18px;flex-wrap:wrap">
-            <label class="search" style="width:360px;height:38px"><span class="q"><x-icon name="search" :size="16" />
+            <label class="search filter-search" style="width:360px;height:38px"><span class="q"><x-icon name="search" :size="16" />
                 <span class="sr">Search creators</span><input type="search" wire:model.live.debounce.350ms="q" placeholder="Name, niche or city"></span></label>
             <button type="button" class="chip {{ $category === '' ? 'on' : '' }}" style="border:0" wire:click="setCategory('')">All</button>
             @foreach (config('trendstar.categories') as $key => $label)
