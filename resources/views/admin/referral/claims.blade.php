@@ -7,6 +7,7 @@
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
     <div class="hd"><div><div class="lbl">Admin</div><h1 style="margin-top:4px">Notes to check</h1></div></div>
+    @include('admin.partials.nav')
 
     <div class="glass panel">
         @forelse ($claims as $claim)

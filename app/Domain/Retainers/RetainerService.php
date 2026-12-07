@@ -3,6 +3,7 @@
 namespace App\Domain\Retainers;
 
 use App\Domain\Deals\DealReference;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\Retainer;
 use App\Models\RetainerBilling;
@@ -106,7 +107,7 @@ final class RetainerService
 
         // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
         // partners onto the monthly retainer deal.
-        app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+        app(ReferralLedgerService::class)->snapshotPartners($deal);
 
         return RetainerBilling::create([
             'retainer_id' => $retainer->id,

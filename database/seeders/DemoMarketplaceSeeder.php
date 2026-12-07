@@ -42,6 +42,7 @@ class DemoMarketplaceSeeder extends Seeder
                 'city' => $city,
                 'platforms' => $platforms,
                 'avg_views' => $views,
+                'avg_views_last_10' => $views,
                 'engagement_rate' => $eng,
                 'rating' => $rating,
                 'starting_rate_minor' => $rate * 100,

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Domain\Referral\ReferralLedgerService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -40,7 +41,7 @@ class BrandProfile extends Model
                 $code = null;
             }
 
-            app(\App\Domain\Referral\ReferralLedgerService::class)
+            app(ReferralLedgerService::class)
                 ->bindBrandFromSignup($profile, $code);
         });
     }

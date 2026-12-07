@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Domain\BioCode\BioCodeService;
+use App\Enums\Mode;
 use App\Models\BioVerification;
 use App\Models\BrandProfile;
 use App\Models\Campaign;
@@ -28,7 +29,7 @@ class CrmAdminDemoSeeder extends Seeder
             'name' => 'Demo Brand',
             'email' => 'demo-brand@trendstar.test',
             'password' => 'demo-brand-secret-1',
-            'active_mode' => \App\Enums\Mode::Brand,
+            'active_mode' => Mode::Brand,
         ]);
         $brand = new BrandProfile(['company_name' => 'Demo Brand Co.', 'category' => 'beauty']);
         $brand->user()->associate($brandUser)->save();
@@ -37,7 +38,7 @@ class CrmAdminDemoSeeder extends Seeder
             'name' => 'Demo Creator',
             'email' => 'demo-creator@trendstar.test',
             'password' => 'demo-creator-secret-1',
-            'active_mode' => \App\Enums\Mode::Creator,
+            'active_mode' => Mode::Creator,
         ]);
         $creator = new CreatorProfile([
             'display_name' => 'Demo Creator',
@@ -46,6 +47,7 @@ class CrmAdminDemoSeeder extends Seeder
             'city' => 'Dhaka',
             'platforms' => ['instagram'],
             'avg_views' => 50000,
+            'avg_views_last_10' => 50000,
             'starting_rate_minor' => 800000,
             'currency' => 'BDT',
         ]);

@@ -11,10 +11,11 @@ use App\Models\CreatorProfile;
  *   audience   30 (engagement scaled to 20, +10 if recent-views data exists)
  *   performance 30 (TrendScore → 15, rating → 10, completed deals → 5)
  *
- * "Last 30 days views" is proxied by avg_views (average of the last 10
- * posts — the only recent-views figure Brief 1 stores). The scorer reads
- * that one field; swap in the real 30-day snapshot when the connected-stats
- * lane lands.
+ * "Last 30 days views" is proxied by the creator's effective recent views:
+ * avg_views_last_10 (populated nightly from the last 10 connected-social
+ * snapshots) when it is > 0, else the legacy avg_views. The scorer reads
+ * that one figure via CreatorProfile::effectiveAvgViews(); swap in the real
+ * 30-day snapshot when the connected-stats lane lands.
  */
 final class SmartMatchScorer
 {
@@ -52,8 +53,9 @@ final class SmartMatchScorer
     {
         // Engagement rate is a percent (e.g. 6.8): 10% engagement earns the full 20.
         $engagement = min((int) round((float) $creator->engagement_rate * 2), 20);
-        // +10 when recent-views data exists (avg_views proxies last-30-days views).
-        $views = (int) $creator->avg_views > 0 ? 10 : 0;
+        // +10 when recent-views data exists (effectiveAvgViews: last-10
+        // snapshots first, legacy avg_views as fallback).
+        $views = $creator->effectiveAvgViews() > 0 ? 10 : 0;
 
         return $engagement + $views;
     }

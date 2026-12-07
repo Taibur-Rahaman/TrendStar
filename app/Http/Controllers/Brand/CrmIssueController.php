@@ -5,7 +5,10 @@ namespace App\Http\Controllers\Brand;
 use App\Domain\Crm\CrmIssueStatus;
 use App\Http\Controllers\Controller;
 use App\Models\BrandProfile;
+use App\Models\Campaign;
+use App\Models\CreatorProfile;
 use App\Models\CrmIssue;
+use App\Models\Deal;
 use App\Services\Crm\CrmIssueService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -48,9 +51,9 @@ class CrmIssueController extends Controller
 
         return view('brand.crm.create', [
             'brand' => $brand,
-            'deals' => \App\Models\Deal::where('brand_user_id', $request->user()->id)->latest()->get(),
+            'deals' => Deal::where('brand_user_id', $request->user()->id)->latest()->get(),
             'campaigns' => $request->user()->campaigns()->latest()->get(),
-            'creators' => \App\Models\CreatorProfile::orderBy('display_name')->get(),
+            'creators' => CreatorProfile::orderBy('display_name')->get(),
             'categories' => CrmIssue::CATEGORIES,
             'priorities' => CrmIssue::PRIORITIES,
         ]);
@@ -75,13 +78,13 @@ class CrmIssueController extends Controller
 
         // A linked deal or campaign must belong to this brand.
         if (! empty($data['deal_id'])) {
-            $deal = \App\Models\Deal::find($data['deal_id']);
+            $deal = Deal::find($data['deal_id']);
             if ($deal->brand_user_id !== $request->user()->id) {
                 return back()->withErrors(['deal_id' => 'That deal does not belong to your brand.'])->withInput();
             }
         }
         if (! empty($data['campaign_id'])) {
-            $campaign = \App\Models\Campaign::find($data['campaign_id']);
+            $campaign = Campaign::find($data['campaign_id']);
             if ($campaign->user_id !== $request->user()->id) {
                 return back()->withErrors(['campaign_id' => 'That campaign does not belong to your brand.'])->withInput();
             }

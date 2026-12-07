@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -67,7 +68,7 @@ class ClippingDeal extends Model
         return $this->posted_at !== null;
     }
 
-    public function windowHasEnded(?\Carbon\CarbonInterface $now = null): bool
+    public function windowHasEnded(?CarbonInterface $now = null): bool
     {
         $now ??= now();
 

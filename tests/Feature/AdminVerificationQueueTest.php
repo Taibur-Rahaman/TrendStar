@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\BioCode\BioCodeService;
 use App\Models\BioVerification;
+use App\Models\CreatorProfile;
 use App\Models\PayoutMethod;
 use App\Models\PhoneVerification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,7 +12,7 @@ use Tests\TestCase;
 
 class AdminVerificationQueueTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     private function makePendingBio(): BioVerification
     {
@@ -57,7 +58,7 @@ class AdminVerificationQueueTest extends TestCase
 
         $this->assertDatabaseHas('bio_verifications', ['id' => $record->id, 'status' => 'verified', 'badge' => 'verified_bio']);
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'verification.approve', 'target_id' => $record->id, 'target_type' => BioVerification::class]);
-        $this->assertSame('bio_code', \App\Models\CreatorProfile::where('id', $record->creator_profile_id)->value('verification'));
+        $this->assertSame('bio_code', CreatorProfile::where('id', $record->creator_profile_id)->value('verification'));
     }
 
     public function test_rejection_requires_a_reason(): void

@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Domain\Referral\SourceAttributionService;
+use App\Models\Deal;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
@@ -45,7 +46,7 @@ class EnsureSourceAnswered
                     $pairKey = SourceAttributionService::pairKey(
                         $user,
                         $other,
-                        $deal instanceof \App\Models\Deal ? $deal : null,
+                        $deal instanceof Deal ? $deal : null,
                     );
                 }
             }

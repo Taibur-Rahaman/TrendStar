@@ -3,6 +3,7 @@
 namespace App\Policies;
 
 use App\Models\Admin;
+use App\Models\BrandProfile;
 use App\Models\CrmIssue;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -15,7 +16,7 @@ class CrmIssuePolicy
             return Response::allow();
         }
 
-        $brandUserId = \App\Models\BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
+        $brandUserId = BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
         if ($brandUserId === $actor->id) {
             return Response::allow();
         }
@@ -38,7 +39,7 @@ class CrmIssuePolicy
             return Response::allow();
         }
 
-        $brandUserId = \App\Models\BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
+        $brandUserId = BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
 
         return $brandUserId === $actor->id
             ? Response::allow()

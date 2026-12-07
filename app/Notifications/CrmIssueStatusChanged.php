@@ -18,6 +18,11 @@ class CrmIssueStatusChanged extends Notification
 
     public function via(object $notifiable): array
     {
+        // Users can switch this update off on the Settings page; admins and other notifiables always receive it.
+        if ($notifiable instanceof \App\Models\User && ! $notifiable->wantsNotification('crm_issue_updates')) {
+            return [];
+        }
+
         return ['database'];
     }
 

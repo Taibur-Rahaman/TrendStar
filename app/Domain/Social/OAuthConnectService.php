@@ -5,6 +5,8 @@ namespace App\Domain\Social;
 use App\Enums\SocialPlatform;
 use App\Models\SocialAccount;
 use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -90,7 +92,7 @@ final class OAuthConnectService
     }
 
     /** Connected accounts whose token expires within the reminder window. */
-    public function expiringSoon(): \Illuminate\Database\Eloquent\Collection
+    public function expiringSoon(): Collection
     {
         $days = (int) config('trendstar.social.reconnect_reminder_days', 7);
 
@@ -128,7 +130,7 @@ final class OAuthConnectService
     }
 
     /**
-     * @return array{provider_account_id: string, access_token: string, refresh_token: ?string, expires_at: \Carbon\CarbonInterface}
+     * @return array{provider_account_id: string, access_token: string, refresh_token: ?string, expires_at: CarbonInterface}
      */
     private function exchangeCode(SocialPlatform $platform, string $code): array
     {

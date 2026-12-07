@@ -2,19 +2,44 @@
 
 namespace App\Services\Admin;
 
+use App\Domain\Money\CommissionCalculator;
 use App\Models\Admin;
 use App\Models\AdminSetting;
+use Illuminate\Support\Facades\Schema;
 use InvalidArgumentException;
+use Throwable;
 
 /**
- * Commission settings. The money keys are LOCKED — display-only in the
- * admin screen and rejected by ::update() even if posted. Only the small
- * allow-list of non-money keys may be changed, and every change is audit-logged.
+ * Commission settings. Money keys are EDITABLE from the admin screen
+ * (/admin/settings/commission) and every change is audit-logged with
+ * old value -> new value.
+ *
+ * How an edit reaches the payout code: the payout code reads
+ * config('trendstar.*') / config('referral.cap_bps') — never the database
+ * directly. An admin edit is stored in admin_settings and copied into
+ * runtime config by ::applyOverrides(), which runs at boot
+ * (AppServiceProvider) and immediately inside ::update() so the same
+ * request already sees the new value. The config file values remain the
+ * defaults when no override is stored.
+ *
+ * No dead settings: every key in EDITABLE_MONEY_KEYS is read by payout
+ * code (see MONEY_KEY_CONFIG). The one exception to a 1:1 mapping is
+ * 'referral_total_cap_bps': no payout code reads a flat key of that name —
+ * ReferralService reads config('referral.cap_bps') in basis points. The
+ * admin field is a percent; it is stored as a percent and applied as bps
+ * to referral.cap_bps (and mirrored to trendstar.referral.total_cap_bps
+ * so the display stays consistent).
+ *
+ * v2 money keys (platform commission 20%, enrolment first-deal 10% then
+ * 1% flat, referral flat 10%, cashback TBD) are NOT here: the owner has
+ * not confirmed whether the 30% creator cut becomes 20% or whether
+ * cashback stays/changes/drops. When confirmed, add the new keys to
+ * EDITABLE_MONEY_KEYS + MONEY_KEY_CONFIG — no other code has to change.
  */
 class CommissionSettings
 {
-    /** Money keys: locked. Never editable from the UI. */
-    public const LOCKED_MONEY_KEYS = [
+    /** Money keys an admin may change from the commission screen. */
+    public const EDITABLE_MONEY_KEYS = [
         'creator_commission_percent',
         'monthly_cashback_percent',
         'cashback_from_deal_number',
@@ -31,6 +56,38 @@ class CommissionSettings
         'verification_note',
     ];
 
+    /**
+     * Runtime config key(s) each money key controls. Values are stored in
+     * admin_settings in the admin unit (percent for the referral cap) and
+     * converted on apply: the referral cap is applied in basis points.
+     */
+    public const MONEY_KEY_CONFIG = [
+        'creator_commission_percent' => ['trendstar.creator_commission_percent'],
+        'monthly_cashback_percent' => ['trendstar.monthly_cashback_percent'],
+        'cashback_from_deal_number' => ['trendstar.cashback_from_deal_number'],
+        'brand_fee_percent' => ['trendstar.brand_fee_percent'],
+        'payout_hold_days' => ['trendstar.payout_hold_days'],
+        'draft_review_hours' => ['trendstar.draft_review_hours'],
+        'draft_auto_approve_hours' => ['trendstar.draft_auto_approve_hours'],
+        // Percent in the admin screen; basis points in config.
+        'referral_total_cap_bps' => ['referral.cap_bps', 'trendstar.referral.total_cap_bps'],
+    ];
+
+    /** Validation rules for the money keys (the controller merges these in). */
+    public static function moneyRules(): array
+    {
+        return [
+            'creator_commission_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'monthly_cashback_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'cashback_from_deal_number' => ['nullable', 'integer', 'min:1'],
+            'brand_fee_percent' => ['nullable', 'integer', 'min:0', 'max:100'],
+            'payout_hold_days' => ['nullable', 'integer', 'min:1'],
+            'draft_review_hours' => ['nullable', 'integer', 'min:1'],
+            'draft_auto_approve_hours' => ['nullable', 'integer', 'min:1'],
+            'referral_total_cap_bps' => ['nullable', 'integer', 'min:0', 'max:100'],
+        ];
+    }
+
     public function display(): array
     {
         $trendstar = config('trendstar');
@@ -41,7 +98,7 @@ class CommissionSettings
             'Monthly cashback' => $trendstar['monthly_cashback_percent'].'% from deal '.$trendstar['cashback_from_deal_number'],
             'Payout hold' => $trendstar['payout_hold_days'].' days',
             'Draft review window' => $trendstar['draft_review_hours'].'h, auto-approve '.$trendstar['draft_auto_approve_hours'].'h',
-            'Total cap' => ((int) $trendstar['referral']['total_cap_bps'] / 100).'% of deal',
+            'Total cap' => ((int) config('referral.cap_bps', 1000) / 100).'% of deal',
             'Guarantee scope' => 'First deal of a brand and creator pair',
         ];
     }
@@ -49,6 +106,9 @@ class CommissionSettings
     public function editable(): array
     {
         $values = [];
+        foreach (self::EDITABLE_MONEY_KEYS as $key) {
+            $values[$key] = self::effectiveValue($key);
+        }
         foreach (self::EDITABLE_KEYS as $key) {
             $values[$key] = AdminSetting::get($key);
         }
@@ -60,8 +120,16 @@ class CommissionSettings
     public function update(array $data, Admin $admin): void
     {
         foreach ($data as $key => $value) {
-            if (in_array($key, self::LOCKED_MONEY_KEYS, true)) {
-                throw new InvalidArgumentException("The setting '{$key}' is locked and cannot be changed from the admin screen.");
+            if (in_array($key, self::EDITABLE_MONEY_KEYS, true)) {
+                $old = self::effectiveValue($key);
+                $value = (int) $value;
+                AdminSetting::put(self::storedKey($key), $value, $admin->id);
+                config(self::toConfigValues($key, $value));
+                AdminAudit::log($admin, 'settings.update', AdminSetting::class, null, [
+                    $key => [$old, $value],
+                ]);
+
+                continue;
             }
 
             if (! in_array($key, self::EDITABLE_KEYS, true)) {
@@ -74,5 +142,66 @@ class CommissionSettings
                 $key => [$old, $value],
             ]);
         }
+
+        // A calculator resolved earlier in this request was built from the
+        // old config; drop it so the next resolve reads the new rates.
+        app()->forgetInstance(CommissionCalculator::class);
+    }
+
+    /**
+     * Copy stored admin overrides into runtime config. Safe to call when
+     * the table or the database is missing (migrations, fresh install):
+     * the config file values simply stand.
+     */
+    public static function applyOverrides(): void
+    {
+        try {
+            if (! Schema::hasTable('admin_settings')) {
+                return;
+            }
+
+            foreach (self::EDITABLE_MONEY_KEYS as $key) {
+                $stored = AdminSetting::get(self::storedKey($key));
+
+                if ($stored === null) {
+                    continue;
+                }
+
+                config(self::toConfigValues($key, $stored));
+            }
+        } catch (Throwable) {
+            // Database unreachable: config file values stand.
+        }
+    }
+
+    /** Current live value of a money key, in the admin unit (percent for the referral cap). */
+    public static function effectiveValue(string $key): int
+    {
+        if ($key === 'referral_total_cap_bps') {
+            return (int) (config('referral.cap_bps', 1000) / 100);
+        }
+
+        return (int) config(self::MONEY_KEY_CONFIG[$key][0]);
+    }
+
+    /** AdminSetting key a money value is stored under. */
+    private static function storedKey(string $key): string
+    {
+        return $key === 'referral_total_cap_bps' ? $key : 'trendstar.'.$key;
+    }
+
+    /** @return array<string, int> config key => value pairs for a stored admin value. */
+    private static function toConfigValues(string $key, mixed $value): array
+    {
+        $value = (int) $value;
+
+        if ($key === 'referral_total_cap_bps') {
+            return [
+                'referral.cap_bps' => $value * 100,
+                'trendstar.referral.total_cap_bps' => $value * 100,
+            ];
+        }
+
+        return [self::MONEY_KEY_CONFIG[$key][0] => $value];
     }
 }

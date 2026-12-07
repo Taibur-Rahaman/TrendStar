@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\AdminSetting;
 use App\Models\SubscriptionPlan;
 use Illuminate\Database\Seeder;
 
@@ -22,7 +21,8 @@ use Illuminate\Database\Seeder;
  * two namings to one canonical set; this seeder does NOT seed both.
  *
  * Open questions stay placeholders (nothing guessed):
- * - Q1 Sponsor Premium price: price_minor NULL below.
+ * - Q1 Sponsor Premium price: DECIDED by the owner 2026-12-06 — ৳999/month
+ *   (99,900 minor), seeded below; price_undecided is false.
  * - Q2 Enrolment bonus amount: unset (no enrollment_bonuses rows seeded);
  *   proposed trigger is first_deal_completed (see the migration default).
  * - Q9 Affiliate / promo-code commission rate: per-code, unset.
@@ -35,36 +35,21 @@ class TrendstarSettingsSeeder extends Seeder
 {
     public function run(): void
     {
-        $settings = [
-            // 30% platform cut on every deal amount (base + add-ons).
-            'commission.creator_bps' => 3000,
-            // 10% cashback to the creator, from the 2nd completed deal of the month.
-            'cashback.bps' => 1000,
-            'cashback.from_deal_no' => 2,
-            // Referral TOTAL cap per deal is 10% (split, not stacked).
-            'referral.cap_bps' => 1000,
-            // Referral decay: 1st deal 10%, then -1% per completed deal, floor 1%.
-            'referral.decay_start_bps' => 1000,
-            'referral.decay_step_bps' => 100,
-            'referral.decay_floor_bps' => 100,
-            // All payouts have a 7-day hold, no exceptions (ladder "faster
-            // payout" does NOT shorten it).
-            'payout.hold_days' => 7,
-            // Draft review window 72h; auto-approve after 48h if unflagged.
-            'draft.review_hours' => 72,
-            'draft.auto_approve_hours' => 48,
-            // Bio-code verification: 15-minute code, max 10 checks, re-check every 90 days.
-            'bio.recheck_days' => 90,
-            'bio.code_ttl_minutes' => 15,
-            'bio.max_checks' => 10,
-        ];
-
-        foreach ($settings as $key => $value) {
-            AdminSetting::updateOrCreate(
-                ['key' => $key],
-                ['value' => json_encode($value)]
-            );
-        }
+        // NOTE (Batch 2, admin QA #33): this seeder used to seed 13
+        // money keys into admin_settings (commission.creator_bps,
+        // cashback.bps, cashback.from_deal_no, referral.cap_bps,
+        // referral.decay_start_bps, referral.decay_step_bps,
+        // referral.decay_floor_bps, payout.hold_days,
+        // draft.review_hours, draft.auto_approve_hours,
+        // bio.recheck_days, bio.code_ttl_minutes, bio.max_checks).
+        // Nothing ever read them: the only AdminSetting readers in
+        // app/ are CommissionSettings::editable()/update(), for the
+        // two non-money keys admin_contact_email and verification_note,
+        // and all domain code reads config/trendstar.php and
+        // config/referral.php instead. The rows were dead data that
+        // looked like live settings, so they are no longer seeded.
+        // Do NOT re-add money keys here; the locked values live in
+        // config and are displayed (not edited) from there.
 
         $plans = [
             [
@@ -88,8 +73,8 @@ class TrendstarSettingsSeeder extends Seeder
             [
                 'code' => 'sponsor_premium_niche',
                 'name' => 'Sponsor Premium Niche Match',
-                // Q1: price NOT locked — NULL on purpose, do not guess.
-                'price_minor' => null,
+                // Q1 decided by the owner 2026-12-06: ৳999/month.
+                'price_minor' => 99900,
                 'currency' => 'BDT',
                 'billing_period' => 'monthly',
                 'perks' => ['niche_match'],

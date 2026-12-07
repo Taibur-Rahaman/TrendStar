@@ -2,6 +2,9 @@
 
 namespace App\Domain\Verification;
 
+use App\Models\Deal;
+use App\Models\PayoutMethod;
+use App\Models\User;
 use App\Support\Phone;
 
 /**
@@ -10,8 +13,10 @@ use App\Support\Phone;
  * deal. The check compares normalised phones and SHA-256 payout hashes —
  * never raw account numbers.
  *
- * Wiring point: call ::blocked() from the deal-creation flow once a
- * deal-create controller exists in a later brief (Brief 1 has none).
+ * Enforcement (Batch 2, admin QA #48): ::blockedForDeal() is called by
+ * EscrowService::fund() and ClippingDealService::fund() — a deal whose
+ * two sides share a phone or a payout account cannot be funded.
+ * The monitor page still shows the same flag for display.
  */
 final class PayoutIdentityCheck
 {
@@ -55,5 +60,41 @@ final class PayoutIdentityCheck
         }
 
         return null;
+    }
+
+    /**
+     * Deal-aware form of ::blocked(): loads both sides' phones and
+     * latest payout-account hashes from the database. Used by the
+     * funding services; the monitor page loads the same values itself.
+     */
+    public static function blockedForDeal(Deal $deal): bool
+    {
+        return self::blocked(
+            self::phoneFor((int) $deal->brand_user_id),
+            self::phoneFor((int) $deal->creator_user_id),
+            self::payoutHashFor((int) $deal->brand_user_id),
+            self::payoutHashFor((int) $deal->creator_user_id),
+        );
+    }
+
+    /** Deal-aware form of ::reason(). */
+    public static function reasonForDeal(Deal $deal): ?string
+    {
+        return self::reason(
+            self::phoneFor((int) $deal->brand_user_id),
+            self::phoneFor((int) $deal->creator_user_id),
+            self::payoutHashFor((int) $deal->brand_user_id),
+            self::payoutHashFor((int) $deal->creator_user_id),
+        );
+    }
+
+    private static function phoneFor(int $userId): ?string
+    {
+        return User::where('id', $userId)->value('phone');
+    }
+
+    private static function payoutHashFor(int $userId): ?string
+    {
+        return PayoutMethod::where('user_id', $userId)->orderByDesc('id')->value('account_ref_hash');
     }
 }

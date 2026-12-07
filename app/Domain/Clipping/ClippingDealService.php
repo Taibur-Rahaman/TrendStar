@@ -5,6 +5,8 @@ namespace App\Domain\Clipping;
 use App\Domain\Deals\DealTimeline;
 use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
+use App\Domain\Referral\ReferralLedgerService;
+use App\Domain\Verification\PayoutIdentityCheck;
 use App\Models\Campaign;
 use App\Models\CampaignApplication;
 use App\Models\ClippingDeal;
@@ -16,7 +18,6 @@ use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use RuntimeException;
 
 /**
  * Clipping deal flow (Brief 1 base, no gateway calls):
@@ -109,7 +110,7 @@ final class ClippingDealService
 
             // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
             // partners onto the deal.
-            app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+            app(ReferralLedgerService::class)->snapshotPartners($deal);
 
             ClippingDeal::create([
                 'deal_id' => $deal->id,
@@ -133,6 +134,13 @@ final class ClippingDealService
     {
         if ($deal->status !== 'awaiting_escrow') {
             throw new InvalidArgumentException('Only a deal awaiting escrow can be funded.');
+        }
+
+        // Self-deal block (Batch 2, admin QA #48): same as EscrowService.
+        if (PayoutIdentityCheck::blockedForDeal($deal)) {
+            throw new InvalidArgumentException(
+                'This deal cannot be funded: '.(PayoutIdentityCheck::reasonForDeal($deal) ?? 'the brand and the creator share the same identity.')
+            );
         }
 
         $deal->forceFill(['status' => 'funded', 'funded_at' => now()])->save();

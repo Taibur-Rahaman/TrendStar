@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Domain\Crm\CrmIssueStatus;
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\CrmIssue;
 use App\Services\Admin\AdminAudit;
 use App\Services\Crm\CrmIssueService;
@@ -39,7 +40,7 @@ class CrmIssueController extends Controller
             'issue' => $issue->load(['brandProfile.user', 'deal', 'campaign', 'comments.authorUser', 'comments.authorAdmin', 'history', 'assignedAdmin']),
             'comments' => $issue->comments()->with(['authorUser', 'authorAdmin'])->oldest()->get(),
             'allowed' => CrmIssueStatus::allowedFrom($issue->status),
-            'admins' => \App\Models\Admin::orderBy('name')->get(),
+            'admins' => Admin::orderBy('name')->get(),
         ]);
     }
 

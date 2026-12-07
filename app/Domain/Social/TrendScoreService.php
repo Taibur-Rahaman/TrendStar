@@ -2,6 +2,7 @@
 
 namespace App\Domain\Social;
 
+use App\Models\BrandProfile;
 use App\Models\CreatorProfile;
 use App\Models\Deal;
 use App\Models\TrendScore;
@@ -100,6 +101,12 @@ final class TrendScoreService
 
         $result = $this->compute($input);
 
+        // B-side readers key on profile ids (CreatorProfile::trendScores()),
+        // so resolve them at write time from the user ids. A missing profile
+        // (no profile yet for that user) stays NULL, as before — the columns
+        // are nullable and the denormalized creator_profiles.trend_score
+        // sync below still carries the score to the profile-keyed readers
+        // (SmartMatchScorer, SponsorMatchService, CreatorLadder, CreatorGrid).
         $record = TrendScore::updateOrCreate(
             ['brand_user_id' => $brandUserId, 'creator_user_id' => $creatorUserId],
             [
@@ -107,6 +114,8 @@ final class TrendScoreService
                 'components' => $result['components'],
                 'deals_count' => $result['deals_count'],
                 'provisional' => $result['provisional'],
+                'creator_profile_id' => CreatorProfile::where('user_id', $creatorUserId)->value('id'),
+                'brand_profile_id' => BrandProfile::where('user_id', $brandUserId)->value('id'),
                 'calculated_at' => now(),
             ],
         );

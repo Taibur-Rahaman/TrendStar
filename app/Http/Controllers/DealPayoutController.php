@@ -103,7 +103,7 @@ class DealPayoutController extends Controller
 
         try {
             $service->selectMethod($deal, $method, $data['payout_channel'], $details);
-        } catch (InvalidArgumentException | RuntimeException $e) {
+        } catch (InvalidArgumentException|RuntimeException $e) {
             return back()->withErrors(['payout_method' => $e->getMessage()])->withInput();
         }
 
@@ -141,7 +141,7 @@ class DealPayoutController extends Controller
 
         try {
             $service->confirmReceipt($deal, $user);
-        } catch (InvalidArgumentException | RuntimeException $e) {
+        } catch (InvalidArgumentException|RuntimeException $e) {
             return back()->withErrors(['payout' => $e->getMessage()]);
         }
 

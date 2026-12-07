@@ -6,7 +6,6 @@ use App\Domain\LaneI\ChallengeService;
 use App\Http\Requests\StoreChallengePoolRequest;
 use App\Models\ChallengeEntry;
 use App\Models\ChallengePool;
-use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;

@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Validator;
 // Daily bio-code maintenance: expire stale codes, notify 90-day re-checks.
 Schedule::command('trendstar:bio-recheck')->daily();
 
+// Lane C: reveal blind reviews past the 14-day window (daily).
+Schedule::command('trendstar:reveal-reviews')->daily();
+
 // Lane J: auto-approve unflagged drafts past the 48h window (hourly).
 Schedule::command('trendstar:auto-approve-drafts')->hourly();
 
@@ -27,8 +30,9 @@ use function Laravel\Prompts\text;
 /*
  * Create an admin without ever writing a password into code or seeders:
  *   php artisan trendstar:make-admin
+ *   php artisan trendstar:make-admin --super   (super admin: may manage admin accounts)
  */
-Artisan::command('trendstar:make-admin {email?} {--name=}', function () {
+Artisan::command('trendstar:make-admin {email?} {--name=} {--super}', function () {
     $email = mb_strtolower($this->argument('email') ?: text('Admin email', required: true));
     $name = $this->option('name') ?: text('Admin name', default: 'TrendStar Admin');
     $secret = password('Password (min 12 characters)', required: true);
@@ -45,8 +49,8 @@ Artisan::command('trendstar:make-admin {email?} {--name=}', function () {
         return 1;
     }
 
-    Admin::create(['name' => $name, 'email' => $email, 'password' => $secret]);
-    $this->info("Admin {$email} created. Sign in at /admin/login");
+    Admin::create(['name' => $name, 'email' => $email, 'password' => $secret, 'is_super' => (bool) $this->option('super')]);
+    $this->info("Admin {$email} created".($this->option('super') ? ' (super admin)' : '').'. Sign in at /admin/login');
 
     return 0;
 })->purpose('Create a TrendStar admin account');
@@ -56,7 +60,7 @@ Artisan::command('trendstar:make-admin {email?} {--name=}', function () {
  * scheduler when the app is deployed):
  *   trendstar:auto-approve-drafts  — every hour
  *   trendstar:release-payouts      — every hour
- *   trendstar:reveal-reviews       — daily
+ *   trendstar:reveal-reviews       — daily (scheduled above)
  */
 use App\Domain\Deals\DraftService;
 use App\Domain\Deals\ReviewService;

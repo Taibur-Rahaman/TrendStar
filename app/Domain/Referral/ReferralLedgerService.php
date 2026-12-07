@@ -208,7 +208,7 @@ final class ReferralLedgerService
                 'position_minor' => $split->positionMinor,
                 'total_minor' => $split->totalMinor(),
                 'platform_retained_minor' => $split->platformRetainedMinor(),
-                'status' => ReferralLedger::STATUS_FINALISED,
+                'status' => ReferralLedger::STATUS_PENDING,
                 'finalised_at' => now(),
             ]);
 
@@ -333,9 +333,14 @@ final class ReferralLedgerService
     // -------------------------------------------------------------- payouts
 
     /**
-     * Aggregate finalised ledger rows for one calendar month (YYYY-MM)
+     * Aggregate pending (unpaid) ledger rows for one calendar month (YYYY-MM)
      * into one payout row per payee. Safe to re-run: rows are created
      * once per user + period and totals are recomputed from the ledger.
+     *
+     * Referral payout hold (config/referral.php payout_hold_days, 7):
+     * a finalised row becomes payable only once it is at least that
+     * old. Rows still inside the hold are skipped here and picked up
+     * by a later re-run of the same period once the hold has expired.
      *
      * @return EloquentCollection<int, ReferralPayout>
      */
@@ -343,11 +348,13 @@ final class ReferralLedgerService
     {
         $start = $period.'-01 00:00:00';
         $end = date('Y-m-01 00:00:00', strtotime($period.'-01 +1 month'));
+        $payableBefore = now()->subDays((int) config('referral.payout_hold_days', 7));
 
         $totals = ReferralLedger::query()
-            ->where('status', ReferralLedger::STATUS_FINALISED)
+            ->where('status', ReferralLedger::STATUS_PENDING)
             ->where('finalised_at', '>=', $start)
             ->where('finalised_at', '<', $end)
+            ->where('finalised_at', '<=', $payableBefore)
             ->get()
             ->flatMap(fn (ReferralLedger $ledger) => array_filter([
                 [$ledger->first_referrer_user_id, $ledger->first_minor],

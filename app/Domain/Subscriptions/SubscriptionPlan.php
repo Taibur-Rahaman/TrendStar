@@ -24,7 +24,7 @@ enum SubscriptionPlan: string
         return (string) ($this->config()['label'] ?? $this->value);
     }
 
-    /** Price in minor units (poisha). 0 for Sponsor Premium until set. */
+    /** Price in minor units (poisha). Sponsor Premium is ৳999/month (99,900). */
     public function priceMinor(): int
     {
         return (int) ($this->config()['price_minor'] ?? 0);
@@ -35,7 +35,7 @@ enum SubscriptionPlan: string
         return (string) ($this->config()['currency'] ?? config('trendstar.default_currency', 'BDT'));
     }
 
-    /** True while the price is undecided (Sponsor Premium). Never guess it. */
+    /** True while the price is undecided. All three prices are now decided. */
     public function isPriceUndecided(): bool
     {
         return (bool) ($this->config()['price_undecided'] ?? false);

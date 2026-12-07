@@ -37,7 +37,11 @@ class ReferralLedgerService
             'position_holder_rate_bps' => $split->positionHolderRateBps,
             'total_referral_minor' => $split->totalMinor,
             'currency' => $deal->currency ?? 'BDT',
-            'status' => 'pending',
+            'status' => ReferralLedger::STATUS_PENDING,
+            // The monthly-payout reader windows on finalised_at (when the
+            // row was locked in), so a snapshot row must carry it too —
+            // otherwise the reader would never see D-side rows.
+            'finalised_at' => now(),
         ]);
     }
 
@@ -45,12 +49,12 @@ class ReferralLedgerService
     public function markPaid(ReferralLedger $row, Admin $admin): ReferralLedger
     {
         $row->forceFill([
-            'status' => 'paid',
+            'status' => ReferralLedger::STATUS_PAID,
             'paid_at' => Carbon::now(),
         ])->save();
 
         AdminAudit::log($admin, 'ledger.mark_paid', ReferralLedger::class, $row->id, [
-            'status' => ['pending', 'paid'],
+            'status' => [ReferralLedger::STATUS_PENDING, ReferralLedger::STATUS_PAID],
         ]);
 
         return $row->refresh();

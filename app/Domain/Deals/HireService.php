@@ -2,6 +2,7 @@
 
 namespace App\Domain\Deals;
 
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\CampaignApplication;
 use App\Models\Deal;
 use Illuminate\Support\Str;
@@ -59,7 +60,7 @@ final class HireService
 
         // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
         // partners onto the deal. Later partner changes never rewrite it.
-        app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+        app(ReferralLedgerService::class)->snapshotPartners($deal);
 
         foreach ($addons as $addon) {
             $deal->addons()->create([

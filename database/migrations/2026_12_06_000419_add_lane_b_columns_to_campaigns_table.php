@@ -68,7 +68,7 @@ return new class extends Migration
                 $table->dropForeign(['brand_profile_id']);
                 $table->dropForeign(['created_by_team_member_id']);
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // SQLite may not hold these as named constraints; the column drop below still runs.
         }
 

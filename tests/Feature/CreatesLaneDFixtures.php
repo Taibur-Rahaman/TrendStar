@@ -52,6 +52,7 @@ trait CreatesLaneDFixtures
             'city' => 'Dhaka',
             'platforms' => ['instagram'],
             'avg_views' => 50000,
+            'avg_views_last_10' => 50000,
             'starting_rate_minor' => 800000,
             'currency' => 'BDT',
         ]);

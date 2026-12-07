@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Models\Admin;
 use App\Models\Campaign;
-use App\Models\ClippingDeal;
 use App\Models\Deal;
 use App\Models\User;
 use Carbon\CarbonImmutable;

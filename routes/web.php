@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin;
-use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\Brand;
@@ -9,13 +8,14 @@ use App\Http\Controllers\BrandAnalyticsController;
 use App\Http\Controllers\BulkHireController;
 use App\Http\Controllers\CampaignApplicationController;
 use App\Http\Controllers\CampaignController;
+use App\Http\Controllers\CampaignPostController;
 use App\Http\Controllers\ClippingCampaignController;
 use App\Http\Controllers\ClippingDealController;
 use App\Http\Controllers\ClippingSnapshotController;
-use App\Http\Controllers\CampaignPostController;
-use App\Http\Controllers\CrmIssueCommentController;
 use App\Http\Controllers\Creator;
 use App\Http\Controllers\CreatorController;
+use App\Http\Controllers\CreatorProfileController;
+use App\Http\Controllers\CrmIssueCommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DealChatController;
 use App\Http\Controllers\DealController;
@@ -23,21 +23,25 @@ use App\Http\Controllers\DealDeliverableController;
 use App\Http\Controllers\DealDraftController;
 use App\Http\Controllers\DealPayoutController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\ModeController;
 use App\Http\Controllers\MyCreatorsController;
 use App\Http\Controllers\RetainerController;
+use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\SponsorMatchController;
 use App\Http\Controllers\SubscriptionController;
 use App\Http\Controllers\TriplePayController;
 use App\Http\Controllers\UgcLibraryController;
+use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WhitelistingController;
 use Illuminate\Support\Facades\Route;
 
 // Public marketplace
 Route::get('/', HomeController::class)->name('home');
 Route::get('/creators', CreatorController::class)->name('creators.index');
+Route::get('/creators/{creatorProfile}', [CreatorProfileController::class, 'show'])->name('creators.show')->whereNumber('creatorProfile');
 Route::get('/campaigns', [CampaignController::class, 'index'])->name('campaigns.index');
 Route::get('/campaigns/{campaign}', [CampaignController::class, 'show'])->name('campaigns.show')->whereNumber('campaign');
 
@@ -64,6 +68,13 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::post('/mode', [ModeController::class, 'update'])->name('mode.update');
     Route::post('/campaigns/{campaign}/apply', [CampaignApplicationController::class, 'store'])->name('campaigns.apply');
+
+    // Brief 6: sidebar destinations (Messages, Wallet, Settings)
+    Route::get('/messages', [MessagesController::class, 'index'])->name('messages.index');
+    Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
+    Route::get('/settings', [SettingsController::class, 'show'])->name('settings.index');
+    Route::put('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.update');
+    Route::post('/settings/notifications/read', [SettingsController::class, 'markNotificationsRead'])->name('settings.notifications.read');
 
     // Lane J — Triple Pay, Whitelisting, Creator Ladder, Bulk Hire, Trusted Pair, Retainer
     Route::get('/my-creators', [MyCreatorsController::class, 'index'])->name('my-creators.index');
@@ -136,6 +147,9 @@ Route::middleware('auth')->group(function () {
 
     // Brand CRM + disputes (Lane D)
     Route::prefix('brand')->name('brand.')->group(function () {
+        // Brief 6: brand profile create + edit (one form)
+        Route::get('/profile', [Brand\ProfileController::class, 'edit'])->name('profile.edit');
+        Route::post('/profile', [Brand\ProfileController::class, 'save'])->name('profile.save');
         Route::get('/crm', [Brand\CrmIssueController::class, 'index'])->name('crm.index');
         Route::get('/crm/create', [Brand\CrmIssueController::class, 'create'])->name('crm.create');
         Route::post('/crm', [Brand\CrmIssueController::class, 'store'])->name('crm.store');
@@ -149,6 +163,18 @@ Route::middleware('auth')->group(function () {
 
     // Creator bio verification + CRM (Lane D)
     Route::prefix('creator')->name('creator.')->group(function () {
+        // Brief 6: creator profile create + edit (one form) and its rate card / services / portfolio / availability
+        Route::get('/profile', [Creator\ProfileController::class, 'edit'])->name('profile.edit');
+        Route::post('/profile', [Creator\ProfileController::class, 'save'])->name('profile.save');
+        Route::post('/profile/packages', [Creator\ProfileItemsController::class, 'storePackage'])->name('profile.packages.store');
+        Route::delete('/profile/packages/{package}', [Creator\ProfileItemsController::class, 'destroyPackage'])->name('profile.packages.destroy')->whereNumber('package');
+        Route::post('/profile/services', [Creator\ProfileItemsController::class, 'storeService'])->name('profile.services.store');
+        Route::patch('/profile/services/{service}', [Creator\ProfileItemsController::class, 'toggleService'])->name('profile.services.toggle')->whereNumber('service');
+        Route::delete('/profile/services/{service}', [Creator\ProfileItemsController::class, 'destroyService'])->name('profile.services.destroy')->whereNumber('service');
+        Route::post('/profile/portfolio', [Creator\ProfileItemsController::class, 'storePortfolio'])->name('profile.portfolio.store');
+        Route::delete('/profile/portfolio/{item}', [Creator\ProfileItemsController::class, 'destroyPortfolio'])->name('profile.portfolio.destroy')->whereNumber('item');
+        Route::post('/profile/availability', [Creator\ProfileItemsController::class, 'storeAvailability'])->name('profile.availability.store');
+        Route::delete('/profile/availability/{availability}', [Creator\ProfileItemsController::class, 'destroyAvailability'])->name('profile.availability.destroy')->whereNumber('availability');
         Route::get('/bio', [Creator\BioVerificationController::class, 'index'])->name('bio.index');
         Route::post('/bio', [Creator\BioVerificationController::class, 'store'])->name('bio.store');
         Route::get('/bio/{bioVerification}', [Creator\BioVerificationController::class, 'show'])->name('bio.show');
@@ -172,7 +198,6 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('auth:admin')->group(function () {
         Route::get('/', Admin\DashboardController::class)->name('dashboard');
         Route::post('/logout', [Admin\AuthController::class, 'destroy'])->name('logout');
-        Route::post('/reviews/{review}/remove', [AdminReviewController::class, 'remove'])->name('reviews.remove');
 
         // Clipping admin: rate floors + fake-view / deletion flags (no admin UI pages in this lane).
         Route::post('/clipping-rate-floors', [Admin\ClippingAdminController::class, 'storeFloor'])->name('clipping-rate-floors.store');
@@ -205,7 +230,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/reviews', [Admin\ReviewModerationController::class, 'index'])->name('reviews.index');
         Route::delete('/reviews/{review}', [Admin\ReviewModerationController::class, 'destroy'])->name('reviews.destroy');
 
-        // Lane D: commission settings (money values display-only)
+        // Lane D: commission settings (money values editable by admin, audit-logged)
         Route::get('/settings/commission', [Admin\CommissionSettingsController::class, 'index'])->name('settings.commission.index');
         Route::patch('/settings/commission', [Admin\CommissionSettingsController::class, 'update'])->name('settings.commission.update');
 

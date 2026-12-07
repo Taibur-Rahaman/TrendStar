@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureSourceAnswered;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,7 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
-            'source-answered' => \App\Http\Middleware\EnsureSourceAnswered::class,
+            'source-answered' => EnsureSourceAnswered::class,
         ]);
 
         // Admin pages send guests to the admin login, everything else to the marketplace login.

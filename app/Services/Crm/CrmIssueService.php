@@ -41,7 +41,6 @@ class CrmIssueService
         return $issue;
     }
 
-    /** @param  User|Admin  $actor */
     public function transition(CrmIssue $issue, string $to, User|Admin $actor, ?string $note = null): CrmIssue
     {
         if (! CrmIssueStatus::canTransition($issue->status, $to)) {
@@ -65,7 +64,6 @@ class CrmIssueService
         return $issue->refresh();
     }
 
-    /** @param  User|Admin  $author */
     public function addComment(CrmIssue $issue, User|Admin $author, string $body, bool $isInternal = false): CrmIssueComment
     {
         // Internal notes are admin-only and are never shown to brand/creator.
@@ -82,7 +80,6 @@ class CrmIssueService
         ]);
     }
 
-    /** @param  User|Admin  $actor */
     private function notifyStatusChange(CrmIssue $issue, string $from, string $to, User|Admin $actor): void
     {
         $recipients = collect();

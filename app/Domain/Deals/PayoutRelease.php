@@ -2,6 +2,7 @@
 
 namespace App\Domain\Deals;
 
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -41,7 +42,7 @@ final class PayoutRelease
 
             // MERGE (Lane G INTEGRATION §7): terminal state — record the
             // completed deal on the referral ledger (idempotent).
-            app(\App\Domain\Referral\ReferralLedgerService::class)->recordCompletedDeal($deal);
+            app(ReferralLedgerService::class)->recordCompletedDeal($deal);
 
             $released->push($deal);
         }

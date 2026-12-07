@@ -10,12 +10,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * MERGE: ONE ledger table — Lane B's singular `referral_ledger` (Lane G's
  * plural `referral_ledgers` CREATE was dropped). saving() mirrors Lane G's
  * columns into Lane B's and back (first/position user ids, shares, rates,
- * totals, deal_number <-> decay_deal_no). Status is NOT unified: G writes
- * 'finalised', D writes 'pending'; both mean unpaid, 'paid' is shared.
+ * totals, deal_number <-> decay_deal_no). Status vocabulary is UNIFIED
+ * (Batch 2, referral cleanup): every writer stores 'pending' for an
+ * unpaid row and 'paid' once marked paid — the old Lane G 'finalised'
+ * status is gone. `finalised_at` is NOT a status: it is the timestamp
+ * recording when the row was locked in at deal completion, and it stays
+ * (it is also what the monthly payout aggregation windows on).
  */
 class ReferralLedger extends Model
 {
-    public const STATUS_FINALISED = 'finalised';
+    /** Unpaid: the split is locked in, no payout recorded yet. */
+    public const STATUS_PENDING = 'pending';
 
     public const STATUS_PAID = 'paid';
 

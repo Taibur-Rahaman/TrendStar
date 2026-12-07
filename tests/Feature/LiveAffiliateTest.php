@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Domain\LaneI\LiveAffiliateService;
 use App\Domain\LaneI\LiveSessionService;
 use App\Models\BrandProfile;
+use App\Models\LiveSession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -59,7 +60,7 @@ class LiveAffiliateTest extends TestCase
     /**
      * A live session ready for sales: scheduled, escrowed, started.
      *
-     * @return array{0: \App\Models\LiveSession, 1: User}
+     * @return array{0: LiveSession, 1: User}
      */
     private function liveSession(?int $rate): array
     {

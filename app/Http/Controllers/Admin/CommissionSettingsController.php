@@ -17,7 +17,6 @@ class CommissionSettingsController extends Controller
         return view('admin.commission.index', [
             'rules' => $settings->display(),
             'editable' => $settings->editable(),
-            'lockedKeys' => CommissionSettings::LOCKED_MONEY_KEYS,
         ]);
     }
 
@@ -25,16 +24,13 @@ class CommissionSettingsController extends Controller
     {
         $admin = auth('admin')->user();
 
-        $data = $request->validate([
-            'admin_contact_email' => ['nullable', 'email', 'max:150'],
-            'verification_note' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        // Any locked money key posted here is rejected, not silently ignored.
-        $postedLocked = array_intersect(array_keys($request->all()), CommissionSettings::LOCKED_MONEY_KEYS);
-        if ($postedLocked !== []) {
-            return back()->withErrors(['locked' => 'Locked money settings cannot be changed from this screen: '.implode(', ', $postedLocked)]);
-        }
+        $data = $request->validate(array_merge(
+            CommissionSettings::moneyRules(),
+            [
+                'admin_contact_email' => ['nullable', 'email', 'max:150'],
+                'verification_note' => ['nullable', 'string', 'max:1000'],
+            ],
+        ));
 
         try {
             $settings->update(array_filter($data, fn ($v) => $v !== null), $admin);

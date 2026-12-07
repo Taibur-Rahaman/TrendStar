@@ -81,7 +81,7 @@ return new class extends Migration
             Schema::table('creator_profiles', function (Blueprint $table) {
                 $table->dropForeign(['virtual_owner_user_id']);
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // SQLite may not hold this as a named constraint; the column drop below still runs.
         }
 

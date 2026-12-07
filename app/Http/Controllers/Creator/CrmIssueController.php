@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Creator;
 
 use App\Http\Controllers\Controller;
-use App\Models\CrmIssue;
 use App\Models\CreatorProfile;
+use App\Models\CrmIssue;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 

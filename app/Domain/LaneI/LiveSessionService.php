@@ -3,6 +3,7 @@
 namespace App\Domain\LaneI;
 
 use App\Domain\Deals\DealTimeline;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\LiveSession;
 use App\Models\User;
@@ -72,7 +73,7 @@ final class LiveSessionService
 
             // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
             // partners onto the deal.
-            app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+            app(ReferralLedgerService::class)->snapshotPartners($deal);
 
             $session = new LiveSession;
             $session->forceFill([

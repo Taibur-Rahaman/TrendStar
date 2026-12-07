@@ -5,12 +5,14 @@ namespace Tests\Feature;
 use App\Domain\Referral\ClaimService;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Domain\Referral\SourceAttributionService;
+use App\Http\Middleware\EnsureSourceAnswered;
 use App\Models\Admin;
 use App\Models\BrandProfile;
 use App\Models\Deal;
 use App\Models\EnrollmentBonus;
 use App\Models\ReferralLedger;
 use App\Models\ReferralPayout;
+use App\Models\SourceAttribution;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
@@ -56,7 +58,7 @@ class ReferralFlowTest extends TestCase
         return [$owner, $brand->refresh()];
     }
 
-    private function makeDeal(User $brandOwner, User $creator, int $amountMinor = 1_000_000, string $reference = null): Deal
+    private function makeDeal(User $brandOwner, User $creator, int $amountMinor = 1_000_000, ?string $reference = null): Deal
     {
         static $counter = 0;
         $counter++;
@@ -101,7 +103,54 @@ class ReferralFlowTest extends TestCase
         $this->assertSame(50_000, $ledger->position_minor);
         $this->assertSame(100_000, $ledger->total_minor);
         $this->assertSame(0, $ledger->platform_retained_minor);
-        $this->assertSame('finalised', $ledger->status);
+        $this->assertSame(ReferralLedger::STATUS_PENDING, $ledger->status);
+    }
+
+    /**
+     * Unified status vocabulary (Batch 2, referral cleanup): BOTH ledger
+     * writers — the Lane G domain service on deal completion and the Lane D
+     * admin snapshot service — store 'pending' for an unpaid row, and the
+     * monthly-payout reader picks both rows up. The old Lane G word
+     * 'finalised' must not appear as a status anywhere.
+     */
+    public function test_ledger_status_vocabulary_is_unified_pending_for_unpaid(): void
+    {
+        $first = User::factory()->create(['name' => 'Rahim Uddin', 'phone' => '+8801712345678']);
+        $holder = User::factory()->create(['name' => 'Karim Hasan', 'phone' => '+8801812345678']);
+        [$owner, $brand] = $this->makeBrand($first);
+        $admin = Admin::create([
+            'name' => 'Ops', 'email' => 'ops@trendstar.test', 'password' => 'a-long-admin-secret',
+        ]);
+        $this->ledger()->reassignPositionHolder($brand->refresh(), $holder, $admin);
+        $creator = User::factory()->create();
+
+        // Writer 1: Lane G domain service, on deal completion (deal 1).
+        $domainRow = $this->completeDeal($this->makeDeal($owner, $creator));
+        $this->assertSame(ReferralLedger::STATUS_PENDING, $domainRow->status);
+
+        // Writer 2: Lane D admin service snapshot (deal 2).
+        $adminRow = app(\App\Services\Admin\ReferralLedgerService::class)
+            ->snapshotForDeal($this->makeDeal($owner, $creator), $first->id, $holder->id, 2);
+        $this->assertSame(ReferralLedger::STATUS_PENDING, $adminRow->status);
+
+        // No row anywhere still carries the old Lane G status word.
+        $this->assertSame(0, ReferralLedger::query()->where('status', 'finalised')->count());
+        $this->assertSame(2, ReferralLedger::query()->where('status', ReferralLedger::STATUS_PENDING)->count());
+
+        // Batch 2 (#13): the referral payout hold (config/referral.php
+        // payout_hold_days, 7) keeps freshly finalised rows out of the
+        // payout, so backdate both rows past the hold before aggregating
+        // (same pattern as test_monthly_payout_aggregate_and_mark_paid).
+        $domainRow->forceFill(['finalised_at' => now()->subDays(8)])->save();
+        $adminRow->forceFill(['finalised_at' => now()->subDays(8)])->save();
+
+        // Reader: the monthly-payout aggregation sees both pending rows
+        // (deal 1: 50,000 + 50,000; deal 2 at 900 bps: 45,000 + 45,000).
+        // Period is taken from the backdated timestamp, as in the sibling.
+        $payouts = $this->ledger()->aggregateMonthlyPayouts($domainRow->fresh()->finalised_at->format('Y-m'));
+        $this->assertCount(2, $payouts);
+        $this->assertSame(95_000, (int) $payouts->firstWhere('user_id', $first->id)->total_minor);
+        $this->assertSame(95_000, (int) $payouts->firstWhere('user_id', $holder->id)->total_minor);
     }
 
     public function test_partner_change_never_resets_decay(): void
@@ -209,9 +258,15 @@ class ReferralFlowTest extends TestCase
         $this->ledger()->reassignPositionHolder($brand->refresh(), $holder, $admin);
         $creator = User::factory()->create();
 
-        $this->completeDeal($this->makeDeal($owner, $creator));
+        $ledger = $this->completeDeal($this->makeDeal($owner, $creator));
+        $this->assertNotNull($ledger);
 
-        $period = now()->format('Y-m');
+        // Batch 2 (#13): the referral payout hold (config/referral.php
+        // payout_hold_days, 7) keeps freshly finalised rows out of the
+        // payout, so backdate past the hold before aggregating.
+        $ledger->forceFill(['finalised_at' => now()->subDays(8)])->save();
+
+        $period = $ledger->fresh()->finalised_at->format('Y-m');
         $payouts = $this->ledger()->aggregateMonthlyPayouts($period);
 
         $this->assertCount(2, $payouts);
@@ -241,15 +296,15 @@ class ReferralFlowTest extends TestCase
         $service->record($user, 'first_deal', ['source' => 'facebook']);
 
         $this->assertFalse($service->needsAnswer($user, 'first_deal'));
-        $this->assertSame(1, \App\Models\SourceAttribution::query()->where('user_id', $user->id)->count());
+        $this->assertSame(1, SourceAttribution::query()->where('user_id', $user->id)->count());
 
         // A second answer for the same gate is ignored, not stored twice.
         $service->record($user, 'first_deal', ['source' => 'google']);
-        $this->assertSame(1, \App\Models\SourceAttribution::query()->where('user_id', $user->id)->count());
+        $this->assertSame(1, SourceAttribution::query()->where('user_id', $user->id)->count());
 
         // The middleware redirects an unanswered user to the form.
         Route::get('/_gate-test', fn () => response('ok'))
-            ->middleware(\App\Http\Middleware\EnsureSourceAnswered::class.':deal_close');
+            ->middleware(EnsureSourceAnswered::class.':deal_close');
 
         $blocked = $this->actingAs($user)->get('/_gate-test');
         $blocked->assertRedirect();

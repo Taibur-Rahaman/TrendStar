@@ -12,6 +12,28 @@
         @endif
     </div>
 
+    {{-- Brief 6: profile card --}}
+    <div class="glass panel row gap16" id="profile-card" style="margin-bottom:16px;flex-wrap:wrap">
+        @if ($isBrand)
+            <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="briefcase" :size="18" /></div>
+            <div class="f1">
+                <div class="b">{{ $brandProfile ? $brandProfile->company_name : 'Set up your brand profile' }}</div>
+                <div class="xs mute">{{ $brandProfile ? 'Company details, logo, contact and billing.' : 'Add your company name, logo, contact and billing details before you hire.' }}</div>
+            </div>
+            <a class="btn {{ $brandProfile ? 'gh' : 'or' }}" href="{{ route('brand.profile.edit') }}"><x-icon :name="$brandProfile ? 'pencil' : 'plus'" :size="16" />{{ $brandProfile ? 'Edit brand profile' : 'Create brand profile' }}</a>
+        @else
+            <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="user" :size="18" /></div>
+            <div class="f1">
+                <div class="b">{{ $creatorProfile ? $creatorProfile->display_name : 'Create your creator profile' }}</div>
+                <div class="xs mute">{{ $creatorProfile ? 'Rate card, custom services, portfolio and availability.' : 'Brands can only find and hire you once your profile exists.' }}</div>
+            </div>
+            @if ($creatorProfile)
+                <a class="btn gh" href="{{ route('creators.show', $creatorProfile) }}"><x-icon name="eye" :size="16" />View public profile</a>
+            @endif
+            <a class="btn {{ $creatorProfile ? 'gh' : 'or' }}" href="{{ route('creator.profile.edit') }}"><x-icon :name="$creatorProfile ? 'pencil' : 'plus'" :size="16" />{{ $creatorProfile ? 'Edit profile' : 'Create profile' }}</a>
+        @endif
+    </div>
+
     <div class="k3">
         @if ($isBrand)
             <div class="glass kpi"><span class="lbl">Platform fee for brands</span><div class="v">{{ config('trendstar.brand_fee_percent') }}%</div><div class="s">You pay the creator's rate, nothing extra</div></div>
@@ -19,7 +41,7 @@
             <div class="glass kpi"><span class="lbl">Draft review window</span><div class="v">{{ config('trendstar.draft_review_hours') }}h</div><div class="s">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h</div></div>
         @else
             <div class="glass kpi"><span class="lbl">Applications sent</span><div class="v">{{ $myApplications->count() }}</div><div class="s">Latest five shown below</div></div>
-            <div class="glass kpi"><span class="lbl">TrendStar commission</span><div class="v">{{ config('trendstar.creator_commission_percent') }}%</div><div class="s">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month</div></div>
+            <div class="glass kpi"><span class="lbl">TrendStar fee</span><div class="v">{{ config('trendstar.creator_commission_percent') }}%</div><div class="s">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month</div></div>
             <div class="glass kpi"><span class="lbl">Payout hold</span><div class="v">{{ config('trendstar.payout_hold_days') }} days</div><div class="s">Starts when the brand approves</div></div>
         @endif
     </div>

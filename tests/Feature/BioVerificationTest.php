@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class BioVerificationTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     public function test_creator_issues_a_code_and_only_the_hash_is_stored(): void
     {

@@ -7,8 +7,11 @@
         ['layout-dashboard', 'Dashboard', route('dashboard')],
         ['compass', $isBrand ? 'Discover creators' : 'Discover', $isBrand ? route('creators.index') : route('campaigns.index')],
         ['megaphone', 'Campaigns', route('campaigns.index')],
-        ['message-square', 'Messages', '#'],
-        ['wallet', 'Wallet', '#'],
+        ['message-square', 'Messages', route('messages.index')],
+        ['wallet', 'Wallet', route('wallet.index')],
+        $isBrand
+            ? ['briefcase', 'Brand profile', route('brand.profile.edit')]
+            : ['user', 'My profile', route('creator.profile.edit')],
         $isBrand
             ? ['message-square', 'Support', route('brand.crm.index')]
             : ['shield-check', 'Verification', route('creator.bio.index')],
@@ -37,8 +40,9 @@
         @else
             <span class="pill or" style="height:24px">Creator mode</span>
         @endif
-        <a class="icb" href="#" aria-label="Messages"><x-icon name="message-square" /></a>
-        <a class="icb" href="#" aria-label="Notifications"><x-icon name="bell" /></a>
+        @php $unread = $user->unreadNotifications()->count(); @endphp
+        <a class="icb" href="{{ route('messages.index') }}" aria-label="Messages"><x-icon name="message-square" /></a>
+        <a class="icb" href="{{ route('settings.index') }}#notifications" aria-label="Notifications{{ $unread ? ' ('.$unread.' unread)' : '' }}"><x-icon name="bell" />@if ($unread)<span class="dot"></span>@endif</a>
         <x-avatar :initials="$user->initials()" :seed="$user->id" />
     </header>
     <div class="shell">
@@ -48,7 +52,7 @@
             @endforeach
             <div style="flex:1"></div>
             <a class="nav" href="{{ route('home') }}"><x-icon name="eye" />View marketplace</a>
-            <a class="nav" href="#"><x-icon name="settings" />Settings</a>
+            <a class="nav {{ $active === 'Settings' ? 'on' : '' }}" href="{{ route('settings.index') }}"><x-icon name="settings" />Settings</a>
             <form method="post" action="{{ route('logout') }}">@csrf<button class="nav" type="submit"><x-icon name="log-out" />Log out</button></form>
         </nav>
         <main class="main">

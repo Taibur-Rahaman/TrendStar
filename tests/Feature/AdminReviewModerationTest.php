@@ -2,13 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Models\CreatorProfile;
 use App\Models\Review;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class AdminReviewModerationTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     private function makeReview(): Review
     {
@@ -57,7 +58,7 @@ class AdminReviewModerationTest extends TestCase
             'removed_by_admin_id' => $admin->id,
         ]);
         $this->assertDatabaseHas('admin_audit_logs', ['action' => 'review.remove', 'target_id' => $review->id]);
-        $profile = \App\Models\CreatorProfile::where('user_id', $review->reviewee_user_id)->first();
+        $profile = CreatorProfile::where('user_id', $review->reviewee_user_id)->first();
         $this->assertSame(0.0, (float) $profile->rating);
     }
 

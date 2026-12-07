@@ -32,7 +32,7 @@ class BioVerificationController extends Controller
     {
         $profile = $this->creatorProfile($request);
         if (! $profile) {
-            return redirect()->route('dashboard')->with('status', 'Create a creator profile first.');
+            return redirect()->route('creator.profile.edit')->with('status', 'Create a creator profile first.');
         }
 
         $data = $request->validate([

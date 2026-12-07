@@ -5,6 +5,7 @@ namespace App\Domain\Ugc;
 use App\Domain\Deals\DealTimeline;
 use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\UgcLicense;
 use App\Models\UgcListing;
@@ -65,7 +66,7 @@ final class UgcPurchaseService
 
             // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
             // partners onto the deal.
-            app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+            app(ReferralLedgerService::class)->snapshotPartners($deal);
 
             $license = UgcLicense::create([
                 'deal_id' => $deal->id,

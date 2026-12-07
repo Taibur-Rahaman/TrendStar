@@ -18,6 +18,9 @@ class DashboardController extends Controller
             'mode' => $user->active_mode ?? Mode::Creator,
             'myCampaigns' => $user->campaigns()->latest()->take(5)->get(),
             'myApplications' => $user->applications()->with('campaign')->latest()->take(5)->get(),
+            // Brief 6: profile status for the dashboard profile card.
+            'creatorProfile' => $user->creatorProfile()->first(),
+            'brandProfile' => $user->brandProfile()->first(),
             'myDeals' => $user->dealsAsBrand()->orWhere('creator_user_id', $user->id)
                 ->latest()->take(5)->get(),
         ]);

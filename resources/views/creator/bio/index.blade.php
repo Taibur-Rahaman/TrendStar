@@ -103,7 +103,7 @@
     @else
         <div class="glass panel" style="margin-top:16px;max-width:560px">
             <p class="mute">Create a creator profile first to verify your handles.</p>
-            <a class="btn or" href="{{ route('dashboard') }}" style="margin-top:16px">Back to dashboard</a>
+            <a class="btn or" href="{{ route('creator.profile.edit') }}" style="margin-top:16px"><x-icon name="plus" :size="16" />Create your creator profile</a>
         </div>
     @endif
 </x-app-shell>

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\Mode;
 use App\Models\Admin;
 use App\Models\Review;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Feature\Concerns\BuildsDeals;
 use Tests\TestCase;
@@ -84,11 +85,28 @@ class BlindReviewTest extends TestCase
         $review = Review::where('reviewer_id', $brand->id)->first();
 
         $admin = Admin::create(['name' => 'Admin', 'email' => 'admin@example.com', 'password' => 'secret123456']);
-        $this->actingAs($admin, 'admin')->post("/admin/reviews/{$review->id}/remove", ['reason' => 'Fake review'])->assertRedirect();
+        // Batch 2 (#50): the legacy POST .../remove route is deleted; the
+        // working moderation path is DELETE admin.reviews.destroy.
+        $this->actingAs($admin, 'admin')->delete(route('admin.reviews.destroy', $review))
+            ->assertRedirect(route('admin.reviews.index'));
 
         $review = $review->fresh();
-        $this->assertNotNull($review->removed_at);
+        $this->assertTrue($review->is_removed_by_admin);
         $this->assertFalse($review->is_visible);
         $this->assertDatabaseHas('reviews', ['id' => $review->id]); // row kept, not hard-deleted
+    }
+
+    public function test_reveal_reviews_command_is_scheduled_daily(): void
+    {
+        // Proves the 14-day blind-review reveal runs on the scheduler,
+        // not only when someone runs the command by hand.
+        $this->artisan('schedule:list')->assertOk()
+            ->expectsOutputToContain('trendstar:reveal-reviews');
+
+        $events = collect(app(Schedule::class)->events())
+            ->filter(fn ($event) => str_contains((string) $event->command, 'trendstar:reveal-reviews'));
+
+        $this->assertCount(1, $events);
+        $this->assertSame('0 0 * * *', $events->first()->expression);
     }
 }

@@ -6,6 +6,7 @@ use App\Domain\Verification\PayoutIdentityCheck;
 use App\Http\Controllers\Controller;
 use App\Models\Campaign;
 use App\Models\Deal;
+use App\Models\Dispute;
 use App\Models\EscrowHold;
 use App\Models\PayoutMethod;
 use App\Models\User;
@@ -48,7 +49,7 @@ class CampaignMonitorController extends Controller
             'statuses' => ['awaiting_escrow', 'funded', 'draft_submitted', 'in_hold', 'released', 'refunded', 'cancelled'],
             'selectedDeal' => $deal,
             'holds' => EscrowHold::where('deal_id', $deal->id)->latest()->get(),
-            'disputes' => $deal->id ? \App\Models\Dispute::where('deal_id', $deal->id)->latest()->get() : collect(),
+            'disputes' => $deal->id ? Dispute::where('deal_id', $deal->id)->latest()->get() : collect(),
             'identityFlag' => PayoutIdentityCheck::blocked($brandPhone, $creatorPhone, $brandPayout, $creatorPayout),
             'identityReason' => PayoutIdentityCheck::reason($brandPhone, $creatorPhone, $brandPayout, $creatorPayout),
         ]);

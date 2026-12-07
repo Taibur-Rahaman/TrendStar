@@ -6,8 +6,10 @@
 |--------------------------------------------------------------------------
 | Source: trendstar-plan.md (locked 2026-12-04 / 2026-12-06).
 | Change these only when the plan changes. Code reads from here, never
-| from hard-coded numbers, so the admin "Commission rules" screen can later
-| move them to the database without touching the domain services.
+| from hard-coded numbers. An admin may override the money values from
+| /admin/settings/commission: overrides are stored in admin_settings and
+| applied over these defaults at boot (CommissionSettings::applyOverrides),
+| so the numbers below stay the defaults, not the live values.
 */
 
 return [
@@ -123,8 +125,8 @@ return [
     | Subscriptions (locked 2026-12-06)
     |--------------------------------------------------------------------------
     | Brand Pro and Creator Boost are monthly fees in minor units (poisha).
-    | Sponsor Premium has NO price yet — price_undecided is true and the
-    | price is 0 until the owner sets it. Never guess a price here.
+    | Sponsor Premium is ৳999/month (99,900 minor), set by the owner
+    | 2026-12-06 — price_undecided is false. Never guess a price here.
     | Subscription money is never a deal: no 30% commission, no referral,
     | TrendStar keeps 100% of the fee.
     */
@@ -154,8 +156,8 @@ return [
         ],
         'sponsor_premium' => [
             'label' => 'Sponsor Premium',
-            'price_minor' => (int) env('TRENDSTAR_SPONSOR_PREMIUM_PRICE_MINOR', 0),
-            'price_undecided' => true,
+            'price_minor' => (int) env('TRENDSTAR_SPONSOR_PREMIUM_PRICE_MINOR', 99900),
+            'price_undecided' => false,
             'currency' => 'BDT',
             'interval' => 'monthly',
             'perks' => [

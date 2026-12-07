@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 class CrmIssueTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     public function test_guest_is_redirected_from_brand_crm(): void
     {

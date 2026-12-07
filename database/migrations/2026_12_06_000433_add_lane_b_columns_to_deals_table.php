@@ -151,7 +151,7 @@ return new class extends Migration
                     $table->dropForeign([$column]);
                 }
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // SQLite may not hold these as named constraints; the column drop below still runs.
         }
 

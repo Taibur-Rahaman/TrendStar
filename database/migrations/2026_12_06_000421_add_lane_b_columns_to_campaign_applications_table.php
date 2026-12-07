@@ -50,7 +50,7 @@ return new class extends Migration
             Schema::table('campaign_applications', function (Blueprint $table) {
                 $table->dropForeign(['creator_profile_id']);
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // SQLite may not hold this as a named constraint; the column drop below still runs.
         }
 

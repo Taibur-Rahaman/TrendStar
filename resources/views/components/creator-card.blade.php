@@ -35,13 +35,13 @@
             </div>
         </div>
         <div class="stats">
-            <span><b>{{ \App\Support\Money::compact((int) $creator->avg_views) }}</b> avg views</span>
+            <span><b>{{ \App\Support\Money::compact((int) $creator->effectiveAvgViews()) }}</b> avg views</span>
             <span><b>{{ rtrim(rtrim(number_format((float) $creator->engagement_rate, 1), '0'), '.') }}%</b> eng.</span>
             <span class="row gap4"><x-icon name="star" :size="14" /><b>{{ number_format((float) $creator->rating, 1) }}</b></span>
         </div>
         <div class="price">
             <span class="sm mute">From <b style="color:var(--ink);font-size:14px">{{ \App\Support\Money::format((int) $creator->starting_rate_minor, $creator->currency) }}</b></span>
-            <a class="sm" style="color:var(--or-d);font-weight:550" href="#">View rate card</a>
+            <a class="sm" style="color:var(--or-d);font-weight:550" href="{{ route('creators.show', $creator) }}">View rate card</a>
         </div>
     </div>
 </article>

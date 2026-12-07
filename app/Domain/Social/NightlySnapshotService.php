@@ -2,6 +2,7 @@
 
 namespace App\Domain\Social;
 
+use App\Models\CreatorProfile;
 use App\Models\SocialAccount;
 use App\Models\SocialStatSnapshot;
 use Carbon\CarbonInterface;
@@ -77,6 +78,50 @@ final class NightlySnapshotService
             'change_vs_prev_30d_percent' => $change,
         ]);
 
+        $this->syncProfileAvgViewsLast10($account);
+
         return 'created';
+    }
+
+    /**
+     * Sync the owning creator profile's avg_views_last_10 from the last 10
+     * snapshots of each of the user's connected social accounts: per-account
+     * average of avg_view over the 10 most recent snapshots, then the mean
+     * across accounts. Returns the synced value, or null when the user has
+     * no creator profile or no snapshots yet (the profile is left untouched).
+     */
+    public function syncProfileAvgViewsLast10(SocialAccount $account): ?int
+    {
+        $profile = CreatorProfile::where('user_id', $account->user_id)->first();
+
+        if ($profile === null) {
+            return null;
+        }
+
+        $accountIds = SocialAccount::where('user_id', $account->user_id)
+            ->where('status', 'connected')
+            ->pluck('id');
+
+        $averages = [];
+        foreach ($accountIds as $accountId) {
+            $views = SocialStatSnapshot::where('social_account_id', $accountId)
+                ->orderByDesc('snapshot_date')
+                ->orderByDesc('id')
+                ->limit(10)
+                ->pluck('avg_view');
+
+            if ($views->isNotEmpty()) {
+                $averages[] = $views->avg();
+            }
+        }
+
+        if ($averages === []) {
+            return null;
+        }
+
+        $value = (int) round(array_sum($averages) / count($averages));
+        $profile->forceFill(['avg_views_last_10' => $value])->save();
+
+        return $value;
     }
 }

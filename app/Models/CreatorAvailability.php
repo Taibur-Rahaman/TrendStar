@@ -10,6 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class CreatorAvailability extends Model
 {
+    /** The Lane B migration names the table in the singular. */
+    protected $table = 'creator_availability';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

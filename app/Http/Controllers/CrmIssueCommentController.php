@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BrandProfile;
 use App\Models\CrmIssue;
 use App\Services\Crm\CrmIssueService;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +30,7 @@ class CrmIssueCommentController extends Controller
 
         $service->addComment($issue, $request->user(), $data['body'], false);
 
-        $brandUserId = \App\Models\BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
+        $brandUserId = BrandProfile::where('id', $issue->brand_profile_id)->value('user_id');
         $route = $brandUserId === $request->user()->id
             ? route('brand.crm.show', $issue)
             : route('creator.crm.show', $issue);

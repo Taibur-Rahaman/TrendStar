@@ -3,6 +3,7 @@
 namespace App\Domain\Hiring;
 
 use App\Domain\Deals\DealReference;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\DealDeliverable;
 use App\Models\TrustedPair;
@@ -85,7 +86,7 @@ final class TrustedPairService
 
         // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
         // partners onto the rebooked deal.
-        app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+        app(ReferralLedgerService::class)->snapshotPartners($deal);
 
         foreach ($previous->deliverables as $item) {
             DealDeliverable::create([

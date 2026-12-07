@@ -7,8 +7,11 @@ use App\Domain\Social\NightlySnapshotService;
 use App\Domain\Social\SandboxSocialApiClient;
 use App\Domain\Social\SocialApiClient;
 use App\Domain\Social\TrendScoreService;
+use App\Models\Admin;
+use App\Services\Admin\CommissionSettings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Pagination\Paginator;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
@@ -38,6 +41,16 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::defaultView('partials.pagination');
         Paginator::defaultSimpleView('partials.pagination');
+
+        // Admin-edited money rates (admin_settings) override the config
+        // file defaults. No-op when the table/DB is missing (migrations,
+        // fresh install), so boot never fails on settings.
+        CommissionSettings::applyOverrides();
+
+        // Admin-account management (create/disable admin) is super-admin
+        // only (Batch 2, admin QA #76). The management UI/routes are
+        // Brief 8a's job; this gate is the enforcement point they use.
+        Gate::define('manage-admins', fn (Admin $admin) => $admin->isSuperAdmin());
 
         // Catch N+1 queries and silently-dropped attributes while developing.
         Model::shouldBeStrict(! $this->app->isProduction());

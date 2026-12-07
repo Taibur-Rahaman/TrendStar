@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\BioVerification;
+use App\Notifications\BioRecheckDue;
 use App\Services\Admin\AdminAudit;
 use App\Services\BioCode\BioVerificationService;
 use Illuminate\Http\RedirectResponse;
@@ -71,7 +72,7 @@ class BioVerificationController extends Controller
         foreach ($due as $record) {
             $user = $record->creatorProfile?->user;
             if ($user) {
-                $user->notify(new \App\Notifications\BioRecheckDue($record));
+                $user->notify(new BioRecheckDue($record));
                 $notified++;
             }
         }

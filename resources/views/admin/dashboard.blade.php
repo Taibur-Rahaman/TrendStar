@@ -14,11 +14,11 @@
         @endforeach
     </div>
     <div class="glass panel" style="margin-top:16px;max-width:560px">
-        <h3>Locked commission rules</h3>
+        <h3>Commission rules</h3>
         @foreach ($rules as $label => $value)
             <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line);margin-top:6px"><span class="mute">{{ $label }}</span><span class="mono sm b">{{ $value }}</span></div>
         @endforeach
-        <p class="xs mute" style="margin-top:12px">Read from config/trendstar.php. Editing from this screen comes in a later brief.</p>
+        <p class="xs mute" style="margin-top:12px">Live values — edit them on the <a href="{{ route('admin.settings.commission.index') }}">commission settings</a> page.</p>
     </div>
     @isset($queue)
     <div class="glass panel" style="margin-top:16px;max-width:560px">

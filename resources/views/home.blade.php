@@ -76,6 +76,10 @@
     <section style="margin-top:52px">
         <div class="h-sec"><h2>How TrendStar works</h2></div>
         @php
+            // Brief 6: the "Build your profile" step links to the real flow (register when logged out).
+            $profileLink = auth()->check()
+                ? [route('creator.profile.edit'), auth()->user()->creatorProfile()->exists() ? 'Edit your profile' : 'Create your profile']
+                : [route('register', ['as' => 'creator']), 'Create a free account'];
             $steps = [
                 ['user-round-plus', 'Build your profile', 'Add niches, rate card and custom services. Verify your handle with a bio code, no social login needed.'],
                 ['megaphone', 'Brands post or invite', 'Brands browse creators or post a campaign with budget, format and deadline.'],
@@ -85,7 +89,9 @@
         @endphp
         <div class="how">
             @foreach ($steps as $i => [$icon, $t, $d])
-                <div class="card"><div class="n">0{{ $i + 1 }}</div><div class="ic"><x-icon :name="$icon" :size="20" /></div><h3>{{ $t }}</h3><p>{{ $d }}</p></div>
+                <div class="card"><div class="n">0{{ $i + 1 }}</div><div class="ic"><x-icon :name="$icon" :size="20" /></div><h3>{{ $t }}</h3><p>{{ $d }}</p>
+                    @if ($i === 0)<a class="lnk" id="build-profile-link" href="{{ $profileLink[0] }}" style="display:inline-flex;align-items:center;gap:4px;margin-top:12px;color:var(--or-d);font-weight:550;font-size:13px">{{ $profileLink[1] }} <x-icon name="arrow-right" :size="14" /></a>@endif
+                </div>
             @endforeach
         </div>
     </section>
@@ -108,7 +114,7 @@
 
     <footer class="foot">
         <x-logo />
-        <nav><a href="{{ route('creators.index') }}">Creators</a><a href="{{ route('campaigns.index') }}">Campaigns</a><a href="#">Trust &amp; safety</a><a href="#">Help</a></nav>
+        <nav><a href="{{ route('creators.index') }}">Creators</a><a href="{{ route('campaigns.index') }}">Campaigns</a><a href="{{ route('ugc.index') }}">Ready UGC</a></nav>
         <span>© {{ date('Y') }} TrendStar</span>
     </footer>
 </div>

@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\Admin;
 use App\Models\BioVerification;
+use App\Models\CreatorProfile;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
@@ -15,7 +16,7 @@ class BioVerificationPolicy
             return Response::allow();
         }
 
-        $ownerId = \App\Models\CreatorProfile::where('id', $verification->creator_profile_id)->value('user_id');
+        $ownerId = CreatorProfile::where('id', $verification->creator_profile_id)->value('user_id');
 
         return $ownerId === $actor->id
             ? Response::allow()

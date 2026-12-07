@@ -10,6 +10,8 @@
         ['badge-check', 'Bio review', route('admin.bio.index')],
         ['wallet', 'Ledger', route('admin.ledger.index')],
         ['users', 'Partners', route('admin.partners.index')],
+        ['check', 'Claims', route('admin.referral.claims.index')],
+        ['gift', 'Payouts', route('admin.referral.payouts.index')],
     ];
 @endphp
 <nav class="tabs" style="margin-top:16px;flex-wrap:wrap" aria-label="Admin">

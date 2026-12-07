@@ -11,7 +11,7 @@ use InvalidArgumentException;
 /**
  * Monthly subscriptions: subscribe, cancel at period end, renew, expire.
  * Every subscribe/renew records a SubscriptionPayment through the gateway
- * (the stub today: BDT 0 for Sponsor Premium, live=false, "stub-…" ref).
+ * (the stub today: live=false, "stub-…" ref, charged at the plan price).
  * Subscription money never creates a Deal and never touches commissions.
  */
 final class SubscriptionService

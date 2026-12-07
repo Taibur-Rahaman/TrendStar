@@ -38,6 +38,8 @@ class CreatorProfile extends Model
             'available_for_work' => 'boolean',
             'is_featured' => 'boolean',
             'deleted_at' => 'datetime',
+            'social_handles' => 'array',
+            'followers_count' => 'integer',
         ];
     }
 
@@ -194,5 +196,20 @@ class CreatorProfile extends Model
         $parts = preg_split('/\s+/', trim($this->display_name)) ?: [];
 
         return mb_strtoupper(mb_substr($parts[0] ?? '', 0, 1).(count($parts) > 1 ? mb_substr(end($parts), 0, 1) : ''));
+    }
+
+    /**
+     * Effective recent-views figure. avg_views_last_10 (populated nightly
+     * from the last 10 connected-social snapshots — see
+     * NightlySnapshotService::syncProfileAvgViewsLast10) is primary when
+     * it is > 0; otherwise fall back to the legacy avg_views, so a creator
+     * whose snapshots have not landed yet is never shown as 0 views.
+     * Readers must use this, never either column directly.
+     */
+    public function effectiveAvgViews(): int
+    {
+        return (int) $this->avg_views_last_10 > 0
+            ? (int) $this->avg_views_last_10
+            : (int) $this->avg_views;
     }
 }

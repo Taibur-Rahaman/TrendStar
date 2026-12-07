@@ -10,7 +10,8 @@ use Illuminate\Database\Eloquent\Collection;
  * Brand Pro analytics (spend, completed deals, avg views, cost per 1,000
  * views). A deal counts as completed once it is paid out; spend is the sum
  * of completed deal amounts. Views come from the creators of those deals
- * (their avg_views — average of the last 10 posts).
+ * (their effective recent views — avg_views_last_10 when > 0, else the
+ * legacy avg_views — average of the last 10 posts).
  */
 final class BrandAnalytics
 {
@@ -42,7 +43,7 @@ final class BrandAnalytics
         return (int) $this->completedDeals()->sum('amount_minor');
     }
 
-    /** Average of the completed-deal creators' avg_views. */
+    /** Average of the completed-deal creators' effective recent views. */
     public function avgViews(): int
     {
         $deals = $this->completedDeals();
@@ -51,7 +52,7 @@ final class BrandAnalytics
             return 0;
         }
 
-        $views = $deals->map(fn (Deal $deal) => (int) ($deal->creator->creatorProfile?->avg_views ?? 0));
+        $views = $deals->map(fn (Deal $deal) => (int) ($deal->creator->creatorProfile?->effectiveAvgViews() ?? 0));
 
         return (int) round($views->avg());
     }
@@ -65,7 +66,7 @@ final class BrandAnalytics
             return 0;
         }
 
-        $totalViews = $deals->sum(fn (Deal $deal) => (int) ($deal->creator->creatorProfile?->avg_views ?? 0));
+        $totalViews = $deals->sum(fn (Deal $deal) => (int) ($deal->creator->creatorProfile?->effectiveAvgViews() ?? 0));
 
         if ($totalViews <= 0) {
             return 0;

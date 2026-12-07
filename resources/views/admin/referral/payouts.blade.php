@@ -7,6 +7,7 @@
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
     <div class="hd"><div><div class="lbl">Admin</div><h1 style="margin-top:4px">Payouts</h1></div></div>
+    @include('admin.partials.nav')
 
     <div class="glass panel" style="max-width:720px">
         <form method="post" action="{{ route('admin.referral.payouts.aggregate') }}" style="display:flex;gap:8px;align-items:end">

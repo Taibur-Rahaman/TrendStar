@@ -110,7 +110,7 @@ class BioVerificationService
             'admin_note' => $note,
         ])->save();
 
-        \App\Models\CreatorProfile::where('id', $record->creator_profile_id)
+        CreatorProfile::where('id', $record->creator_profile_id)
             ->update(['verification' => 'bio_code']);
 
         return $record->refresh();

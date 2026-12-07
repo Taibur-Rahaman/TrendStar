@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\Admin\ReferralClaimController as AdminReferralClaimController;
-use App\Http\Controllers\Admin\ReferralLedgerController as AdminReferralLedgerController;
 use App\Http\Controllers\Admin\ReferralPayoutController as AdminReferralPayoutController;
 use App\Http\Controllers\Referral\ClaimController;
 use App\Http\Controllers\Referral\MyClaimsController;

@@ -99,5 +99,4 @@ class OAuthConnectServiceTest extends TestCase
         $this->assertNull($fresh->refresh_token);
         $this->assertDatabaseCount('social_stat_snapshots', 1);
     }
-
 }

@@ -65,18 +65,18 @@ class SubscriptionFlowTest extends TestCase
         $this->assertTrue($user->fresh()->hasActiveSubscription(SubscriptionPlan::CreatorBoost));
     }
 
-    public function test_sponsor_premium_records_a_zero_payment_with_price_undecided(): void
+    public function test_sponsor_premium_records_a_99900_payment_with_price_decided(): void
     {
         $user = User::factory()->create();
 
         $subscription = app(SubscriptionService::class)->subscribe($user, SubscriptionPlan::SponsorPremium, ['niche' => 'food']);
 
         $payment = $subscription->payments()->first();
-        $this->assertSame(0, $payment->amount_minor);
+        $this->assertSame(99900, $payment->amount_minor);
         $this->assertSame('BDT', $payment->currency);
         $this->assertFalse($payment->live);
-        $this->assertTrue($subscription->meta['price_undecided']);
-        $this->assertTrue($payment->meta['price_undecided']);
+        $this->assertArrayNotHasKey('price_undecided', $subscription->meta ?? []);
+        $this->assertArrayNotHasKey('price_undecided', $payment->meta ?? []);
         $this->assertSame('food', $subscription->meta['niche']);
     }
 
@@ -114,7 +114,7 @@ class SubscriptionFlowTest extends TestCase
             ->assertSee('Brand Pro')
             ->assertSee('Creator Boost')
             ->assertSee('Sponsor Premium')
-            ->assertSee('Price to be set');
+            ->assertSee('BDT 999/mo');
 
         $this->actingAs($user)->post('/subscriptions', ['plan' => 'brand_pro'])
             ->assertRedirect(route('subscriptions.index'));

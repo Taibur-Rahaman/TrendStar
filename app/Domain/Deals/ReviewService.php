@@ -54,11 +54,4 @@ final class ReviewService
         return Review::query()->where('is_visible', false)->whereNull('removed_at')
             ->where('created_at', '<=', $deadline)->update(['is_visible' => true]);
     }
-
-    public function remove(Review $review, ?string $reason = null): Review
-    {
-        $review->forceFill(['removed_at' => now(), 'removed_reason' => $reason, 'is_visible' => false])->save();
-
-        return $review->fresh();
-    }
 }

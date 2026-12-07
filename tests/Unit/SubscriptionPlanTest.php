@@ -20,10 +20,10 @@ class SubscriptionPlanTest extends TestCase
         $this->assertSame('Creator Boost', SubscriptionPlan::CreatorBoost->label());
     }
 
-    public function test_sponsor_premium_price_is_undecided_and_zero(): void
+    public function test_sponsor_premium_price_is_locked_at_99900_minor(): void
     {
-        $this->assertSame(0, SubscriptionPlan::SponsorPremium->priceMinor());
-        $this->assertTrue(SubscriptionPlan::SponsorPremium->isPriceUndecided());
+        $this->assertSame(99900, SubscriptionPlan::SponsorPremium->priceMinor());
+        $this->assertFalse(SubscriptionPlan::SponsorPremium->isPriceUndecided());
         $this->assertFalse(SubscriptionPlan::BrandPro->isPriceUndecided());
         $this->assertFalse(SubscriptionPlan::CreatorBoost->isPriceUndecided());
     }

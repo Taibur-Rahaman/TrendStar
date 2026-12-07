@@ -9,7 +9,7 @@
             <div class="row sb">
                 <div>
                     <div class="b">{{ $suggestion->creator->display_name }} <span class="pill or">{{ $suggestion->badge }}</span></div>
-                    <div class="xs mute">{{ $suggestion->creator->niche_label }} · {{ \App\Support\Money::compact((int) $suggestion->creator->avg_views) }} avg views · {{ number_format((float) $suggestion->creator->rating, 1) }} rating</div>
+                    <div class="xs mute">{{ $suggestion->creator->niche_label }} · {{ \App\Support\Money::compact((int) $suggestion->creator->effectiveAvgViews()) }} avg views · {{ number_format((float) $suggestion->creator->rating, 1) }} rating</div>
                 </div>
                 <div class="v num">Smart Match {{ $suggestion->score }}/100</div>
             </div>
@@ -24,7 +24,7 @@
             <div class="row sb">
                 <div>
                     <div class="b">{{ $suggestion->creator->display_name }} <span class="pill or">{{ $suggestion->badge }}</span></div>
-                    <div class="xs mute">{{ $suggestion->creator->niche_label }} · {{ \App\Support\Money::compact((int) $suggestion->creator->avg_views) }} avg views · {{ number_format((float) $suggestion->creator->rating, 1) }} rating</div>
+                    <div class="xs mute">{{ $suggestion->creator->niche_label }} · {{ \App\Support\Money::compact((int) $suggestion->creator->effectiveAvgViews()) }} avg views · {{ number_format((float) $suggestion->creator->rating, 1) }} rating</div>
                 </div>
                 <div class="v num">Smart Match {{ $suggestion->score }}/100</div>
             </div>

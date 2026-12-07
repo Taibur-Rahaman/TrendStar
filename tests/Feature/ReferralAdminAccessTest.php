@@ -54,6 +54,24 @@ class ReferralAdminAccessTest extends TestCase
             ->assertOk();
     }
 
+    public function test_admin_claims_page_shows_claims_and_payouts_nav_links(): void
+    {
+        $this->actingAs($this->admin(), 'admin')
+            ->get(route('admin.referral.claims.index'))
+            ->assertOk()
+            ->assertSee(route('admin.referral.claims.index'), false)
+            ->assertSee(route('admin.referral.payouts.index'), false);
+    }
+
+    public function test_admin_payouts_page_shows_claims_and_payouts_nav_links(): void
+    {
+        $this->actingAs($this->admin(), 'admin')
+            ->get(route('admin.referral.payouts.index'))
+            ->assertOk()
+            ->assertSee(route('admin.referral.claims.index'), false)
+            ->assertSee(route('admin.referral.payouts.index'), false);
+    }
+
     public function test_deal_hides_referral_columns_from_serialization_via_integration_edit(): void
     {
         // The $hidden edit lives in INTEGRATION.md §3 (Brief 1 file, not

@@ -3,6 +3,7 @@
 namespace App\Domain\Hiring;
 
 use App\Domain\Deals\DealReference;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Campaign;
 use App\Models\Deal;
 use App\Models\DealDeliverable;
@@ -53,7 +54,7 @@ final class BulkHireService
 
             // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
             // partners onto each bulk-hired deal.
-            app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+            app(ReferralLedgerService::class)->snapshotPartners($deal);
 
             foreach ($items as $title) {
                 DealDeliverable::create([

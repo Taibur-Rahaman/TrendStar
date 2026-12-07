@@ -66,7 +66,11 @@ class CreatorGrid extends Component
             'booked' => $query->orderByDesc('completed_deals'),
             'rising' => $query->orderByDesc('engagement_rate'),
             'score' => $query->orderByDesc('trend_score'),
-            default => $query->orderByDesc('avg_views'),
+            // Default sort is effective recent views: avg_views_last_10
+            // when > 0, else the legacy avg_views (same fallback as
+            // CreatorProfile::effectiveAvgViews). The CASE is a fixed
+            // literal, never user input.
+            default => $query->orderByRaw('CASE WHEN avg_views_last_10 > 0 THEN avg_views_last_10 ELSE avg_views END DESC'),
         };
         $query->orderBy('id');
 

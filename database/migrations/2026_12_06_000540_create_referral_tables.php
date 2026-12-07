@@ -16,9 +16,10 @@ use Illuminate\Support\Facades\Schema;
  * Lane G's columns are added here and the merged ReferralLedger model points
  * at it with a saving() bridge mirroring G names <-> B names. Lane D's admin
  * service and Lane G's domain service now read/write the same rows.
- * Status vocabulary is NOT unified: G writes 'finalised', D writes
- * 'pending'; both mean unpaid, 'paid' is shared. Each side queries its own
- * value; the admin list shows all rows unfiltered.
+ * Status vocabulary is UNIFIED (Batch 2, referral cleanup): every writer
+ * stores 'pending' for an unpaid row and 'paid' once marked paid. The old
+ * Lane G 'finalised' status is gone; `finalised_at` remains as the timestamp
+ * of when the row was locked in at deal completion.
  */
 return new class extends Migration
 {
@@ -166,15 +167,29 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MariaDB error 1553 fix (L17): a unique index that backs a foreign
+        // key cannot be dropped while the FK exists. The uniques on
+        // enrollment_bonuses.brand_profile_id, referral_claims.brand_profile_id
+        // and source_attributions.user_id each back a PRE-EXISTING FK from
+        // the table's CREATE migration (000459 / 000455 / 000454), so the FK
+        // is dropped first and re-added verbatim afterwards — down() removes
+        // only what up() added, and a partial rollback leaves the tables
+        // exactly as their CREATE migrations built them. The
+        // referral_payouts unique backs an FK this migration itself created,
+        // so there the FK is simply dropped BEFORE the unique (no re-add).
         Schema::table('enrollment_bonuses', function (Blueprint $table) {
+            $table->dropForeign(['brand_profile_id']);
             $table->dropUnique('enrollment_bonuses_brand_profile_id_unique');
             $table->dropForeign(['referrer_user_id']);
             $table->dropForeign(['triggered_deal_id']);
             $table->dropColumn(['referrer_user_id', 'triggered_deal_id']);
         });
+        Schema::table('enrollment_bonuses', function (Blueprint $table) {
+            $table->foreign('brand_profile_id')->references('id')->on('brand_profiles')->restrictOnDelete();
+        });
         Schema::table('referral_payouts', function (Blueprint $table) {
-            $table->dropUnique('referral_payouts_user_id_period_month_unique');
             $table->dropForeign(['user_id']);
+            $table->dropUnique('referral_payouts_user_id_period_month_unique');
             $table->dropColumn(['user_id', 'period_month', 'payout_channel', 'external_reference']);
         });
         Schema::table('referral_ledger', function (Blueprint $table) {
@@ -183,12 +198,20 @@ return new class extends Migration
             $table->dropColumn(['deal_number', 'amount_minor', 'first_referrer_user_id', 'position_holder_user_id', 'first_bps', 'position_bps', 'first_minor', 'position_minor', 'total_minor', 'platform_retained_minor', 'finalised_at']);
         });
         Schema::table('referral_claims', function (Blueprint $table) {
+            $table->dropForeign(['brand_profile_id']);
             $table->dropUnique('referral_claims_brand_profile_id_claimant_identity_hash_unique');
             $table->dropColumn(['claimant_name', 'claimant_phone_hash', 'claimant_identity_hash', 'score']);
         });
+        Schema::table('referral_claims', function (Blueprint $table) {
+            $table->foreign('brand_profile_id')->references('id')->on('brand_profiles')->cascadeOnDelete();
+        });
         Schema::table('source_attributions', function (Blueprint $table) {
+            $table->dropForeign(['user_id']);
             $table->dropUnique('source_attributions_user_id_context_pair_key_unique');
             $table->dropColumn(['pair_key', 'friend_name', 'friend_phone_hash', 'notes']);
+        });
+        Schema::table('source_attributions', function (Blueprint $table) {
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
         });
         Schema::table('referral_partner_history', function (Blueprint $table) {
             $table->dropForeign(['previous_partner_user_id']);

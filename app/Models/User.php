@@ -29,6 +29,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'active_mode' => Mode::class,
             'deleted_at' => 'datetime',
+            'notification_preferences' => 'array',
         ];
     }
 
@@ -121,6 +122,20 @@ class User extends Authenticatable
     public function isInMode(Mode $mode): bool
     {
         return $this->active_mode === $mode;
+    }
+
+    /**
+     * In-app notification switches from the Settings page (Brief 6).
+     * Keys missing from the stored preferences default to on.
+     */
+    public const NOTIFICATION_PREFERENCES = [
+        'crm_issue_updates' => 'Support issue status changes',
+        'dispute_updates' => 'Dispute status changes',
+    ];
+
+    public function wantsNotification(string $key): bool
+    {
+        return (bool) (($this->notification_preferences ?? [])[$key] ?? true);
     }
 
     public function initials(): string

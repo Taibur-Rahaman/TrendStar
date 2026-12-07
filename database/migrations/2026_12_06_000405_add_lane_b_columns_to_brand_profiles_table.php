@@ -48,7 +48,7 @@ return new class extends Migration
                 $table->dropForeign(['referred_by_user_id']);
                 $table->dropForeign(['current_referral_partner_id']);
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // SQLite may not hold these as named constraints; the column drop below still runs.
         }
 

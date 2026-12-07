@@ -5,6 +5,8 @@ namespace App\Domain\Payments;
 use App\Domain\Deals\DealTimeline;
 use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
+use App\Domain\Referral\ReferralLedgerService;
+use App\Domain\Verification\PayoutIdentityCheck;
 use App\Models\Deal;
 use App\Models\DealMilestone;
 use App\Models\EscrowHold;
@@ -22,6 +24,14 @@ final class EscrowService
     {
         if ($deal->status !== 'awaiting_escrow') {
             throw new InvalidArgumentException('Only an unfunded deal can be funded.');
+        }
+
+        // Self-deal block (Batch 2, admin QA #48): the same phone or
+        // payout account on both sides of a deal cannot fund it.
+        if (PayoutIdentityCheck::blockedForDeal($deal)) {
+            throw new InvalidArgumentException(
+                'This deal cannot be funded: '.(PayoutIdentityCheck::reasonForDeal($deal) ?? 'the brand and the creator share the same identity.')
+            );
         }
 
         $payment = GatewayStub::charge($deal, $gateway);
@@ -101,6 +111,77 @@ final class EscrowService
         ]);
     }
 
+    /**
+     * Release ONE deal's escrow immediately (admin dispute resolve,
+     * outcome resolved_release). Same row transitions as releaseDue(),
+     * but per-deal and immediate: the 7-day hold is NOT waited out.
+     * Holds held -> released, queued payouts -> ready (the payout
+     * queue — the creator still confirms receipt via confirmReceipt(),
+     * which is where the wallet credit and paid_out happen).
+     * Returns [holds, payouts] counts. No gateway call is made here.
+     */
+    public function releaseDeal(Deal $deal): array
+    {
+        $now = now();
+        $holds = 0;
+        foreach ($deal->escrowHolds()->where('status', 'held')->get() as $hold) {
+            $hold->forceFill(['status' => 'released', 'released_at' => $now])->save();
+            $holds++;
+        }
+        $payouts = 0;
+        foreach ($deal->payouts()->where('status', 'queued')->get() as $payout) {
+            $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
+            if ($payout->deal_milestone_id) {
+                DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
+            }
+            $payouts++;
+        }
+
+        return [$holds, $payouts];
+    }
+
+    /**
+     * Refund ONE deal's escrow to the brand (admin dispute resolve,
+     * outcome resolved_refund). Full-escrow only — the caller must have
+     * validated $amountMinor (DisputeService does: it must equal the
+     * held escrow total, or the deal amount when no hold rows exist).
+     * Held holds -> 'refunded', queued payouts -> 'cancelled', their
+     * milestones -> 'refunded', and the brand's wallet ledger is
+     * credited with kind 'refund' (the kind the wallet_ledger schema
+     * anticipates). No gateway call is made here: the ledger credit is
+     * the book-of-record refund; any gateway/bank reversal is an ops
+     * follow-up outside code. The gateway fee charged at funding is
+     * NOT refunded. Returns [holds, payouts] counts.
+     */
+    public function refundDeal(Deal $deal, int $amountMinor, string $reference): array
+    {
+        $now = now();
+        $holds = 0;
+        $milestoneIds = [];
+        foreach ($deal->escrowHolds()->where('status', 'held')->get() as $hold) {
+            $hold->forceFill(['status' => 'refunded', 'released_at' => $now])->save();
+            $holds++;
+            if ($hold->deal_milestone_id) {
+                $milestoneIds[] = $hold->deal_milestone_id;
+            }
+        }
+        $payouts = 0;
+        foreach ($deal->payouts()->where('status', 'queued')->get() as $payout) {
+            $payout->forceFill(['status' => 'cancelled'])->save();
+            $payouts++;
+            if ($payout->deal_milestone_id) {
+                $milestoneIds[] = $payout->deal_milestone_id;
+            }
+        }
+        foreach (array_unique($milestoneIds) as $milestoneId) {
+            DealMilestone::query()->whereKey($milestoneId)->update(['status' => 'refunded']);
+        }
+
+        WalletLedgerEntry::record($deal->brand, 'refund', $amountMinor, $deal, $reference);
+
+        return [$holds, $payouts];
+    }
+
     /** Release every expired hold/payout. Returns [holds, payouts] counts. */
     public function releaseDue(): array
     {
@@ -141,7 +222,7 @@ final class EscrowService
 
             // MERGE (Lane G INTEGRATION §7): terminal state — record the
             // completed deal on the referral ledger (idempotent).
-            app(\App\Domain\Referral\ReferralLedgerService::class)->recordCompletedDeal($deal);
+            app(ReferralLedgerService::class)->recordCompletedDeal($deal);
         }
 
         return $payout->fresh();

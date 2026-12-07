@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 class AdminReferralLedgerTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     private function makeRow(): ReferralLedger
     {

@@ -8,7 +8,7 @@ use Tests\TestCase;
 
 class DisputeTest extends TestCase
 {
-    use RefreshDatabase, CreatesLaneDFixtures;
+    use CreatesLaneDFixtures, RefreshDatabase;
 
     public function test_brand_opens_a_dispute_inside_the_hold(): void
     {

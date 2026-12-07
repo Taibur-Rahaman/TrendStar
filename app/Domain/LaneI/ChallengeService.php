@@ -3,6 +3,7 @@
 namespace App\Domain\LaneI;
 
 use App\Domain\Deals\DealTimeline;
+use App\Domain\Referral\ReferralLedgerService;
 use App\Models\ChallengeEntry;
 use App\Models\ChallengePool;
 use App\Models\ChallengePrize;
@@ -212,7 +213,7 @@ final class ChallengeService
 
         // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
         // partners onto the deal.
-        app(\App\Domain\Referral\ReferralLedgerService::class)->snapshotPartners($deal);
+        app(ReferralLedgerService::class)->snapshotPartners($deal);
 
         $prize = new ChallengePrize;
         $prize->forceFill([
