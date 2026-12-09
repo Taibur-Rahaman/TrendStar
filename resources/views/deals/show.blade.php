@@ -43,6 +43,54 @@
     </div>
     @endif
 
+    @if ($deal->brand_user_id === $user->id || $deal->creator_user_id === $user->id)
+    <div class="glass panel" style="margin-top:16px;padding:24px">
+        <h3>Whitelisting &amp; promo code</h3>
+        @if ($deal->brand_user_id === $user->id)
+            @foreach ($deal->whitelistingLicenses as $lic)
+                <div class="row sb" style="padding:10px 0;border-top:1px solid var(--line)">
+                    <span>{{ ucfirst($lic->platform) }} · {{ $lic->duration_days }} days · {{ ucfirst($lic->status) }}@if ($lic->expires_at) · until {{ $lic->expires_at->format('M j, Y') }}@endif</span>
+                    @if ($lic->status === 'requested')
+                        <form method="post" action="{{ route('whitelisting.activate', $lic) }}">@csrf<button class="btn or sm" type="submit">Activate</button></form>
+                    @endif
+                </div>
+            @endforeach
+            <form method="post" action="{{ route('deals.whitelisting.store', $deal) }}" style="margin-top:16px">
+                @csrf
+                <div class="fgrid">
+                    <div class="fld"><label for="wl-platform">Platform</label>
+                        <select class="inp" id="wl-platform" name="platform" required>
+                            @foreach (config('trendstar.whitelisting.platforms') as $platform)
+                                <option value="{{ $platform }}" @selected(old('platform') === $platform)>{{ ucfirst($platform) }}</option>
+                            @endforeach
+                        </select>
+                        @error('platform')<div class="ferr">{{ $message }}</div>@enderror</div>
+                    <div class="fld"><label for="wl-duration">Duration</label>
+                        <select class="inp" id="wl-duration" name="duration_days" required>
+                            @foreach (config('trendstar.whitelisting.durations_days') as $days)
+                                <option value="{{ $days }}" @selected((int) old('duration_days', 30) === $days)>{{ $days }} days</option>
+                            @endforeach
+                        </select>
+                        @error('duration_days')<div class="ferr">{{ $message }}</div>@enderror</div>
+                </div>
+                <div class="choices" style="margin-top:12px"><label><input type="hidden" name="is_exclusive" value="0"><input type="checkbox" name="is_exclusive" value="1" @checked(old('is_exclusive'))> Exclusive</label></div>
+                <button class="btn or" type="submit" style="margin-top:14px">Request whitelisting</button>
+            </form>
+            <p class="xs mute" style="margin-top:8px">The fee is a percent of the deal amount per 30 days and is included in the 30% platform cut. Activate a requested licence in one click when ready.</p>
+        @endif
+        @if ($deal->creator_user_id === $user->id && $deal->campaign_id !== null)
+            <form method="post" action="{{ route('deals.promo-code.store', $deal) }}" style="margin-top:16px">
+                @csrf
+                <div class="fld" style="max-width:240px"><label for="commission_bps">Your commission (basis points, optional)</label>
+                    <input class="inp" id="commission_bps" name="commission_bps" type="number" min="0" value="{{ old('commission_bps') }}">
+                    @error('commission_bps')<div class="ferr">{{ $message }}</div>@enderror</div>
+                <button class="btn or" type="submit" style="margin-top:14px">Get my promo code</button>
+            </form>
+            <p class="xs mute" style="margin-top:8px">Triple Pay: your promo code for this campaign. Leave the commission empty to use the default.</p>
+        @endif
+    </div>
+    @endif
+
     <div class="glass panel" style="margin-top:16px;padding:24px">
         <h3>Deliverables and drafts</h3>
         @forelse ($deal->deliverables as $d)

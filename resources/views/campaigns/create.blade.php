@@ -29,7 +29,8 @@
                     @error('budget_max')<div class="ferr">{{ $message }}</div>@enderror</div>
             </div>
             <div class="fld"><label for="deadline">Deadline</label>
-                <input class="inp" id="deadline" name="deadline" type="date" value="{{ old('deadline') }}">
+                <input class="inp" id="deadline" name="deadline" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" value="{{ old('deadline') }}">
+                <div class="xs mute" style="margin-top:6px">Type the date as YYYY-MM-DD.</div>
                 @error('deadline')<div class="ferr">{{ $message }}</div>@enderror</div>
             <div class="fld"><label for="deliverables">Deliverables (one per line)</label>
                 <textarea class="inp" id="deliverables" name="deliverables_text" rows="3">{{ old('deliverables_text') }}</textarea>

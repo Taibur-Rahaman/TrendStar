@@ -37,7 +37,7 @@
     <div class="k3">
         @if ($isBrand)
             <div class="glass kpi"><span class="lbl">Platform fee for brands</span><div class="v">{{ config('trendstar.brand_fee_percent') }}%</div><div class="s">You pay the creator's rate, nothing extra</div></div>
-            <div class="glass kpi"><span class="lbl">Your campaigns</span><div class="v">{{ $myCampaigns->count() }}</div><div class="s">Posting opens in the next release</div></div>
+            <div class="glass kpi"><span class="lbl">Your campaigns</span><div class="v">{{ $myCampaigns->count() }}</div><div class="s">Post a campaign to start hiring creators</div></div>
             <div class="glass kpi"><span class="lbl">Draft review window</span><div class="v">{{ config('trendstar.draft_review_hours') }}h</div><div class="s">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h</div></div>
         @else
             <div class="glass kpi"><span class="lbl">Applications sent</span><div class="v">{{ $myApplications->count() }}</div><div class="s">Latest five shown below</div></div>
@@ -74,7 +74,7 @@
             @forelse ($myCampaigns as $c)
                 <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $c) }}">{{ $c->title }}</a><span class="pill gr">{{ ucfirst($c->status) }}</span></div>
             @empty
-                <div class="empty" style="margin-top:14px">No campaigns yet. Campaign posting, shortlists and escrow arrive in the next release.</div>
+                <div class="empty" style="margin-top:14px">No campaigns yet. <a href="{{ route('campaigns.create') }}" style="color:var(--or-d);font-weight:550">Post your first campaign</a> to start working with creators.</div>
             @endforelse
         @else
             <h3>Your applications</h3>

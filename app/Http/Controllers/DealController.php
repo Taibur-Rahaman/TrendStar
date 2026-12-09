@@ -14,7 +14,7 @@ class DealController extends Controller
     {
         $this->authorize('view', $deal);
 
-        $deal->load(['brand', 'creator', 'campaign', 'addons', 'milestones', 'deliverables', 'conversation.messages.user', 'escrowHolds', 'payouts.method', 'reviews.reviewer']);
+        $deal->load(['brand', 'creator', 'campaign', 'addons', 'milestones', 'deliverables', 'conversation.messages.user', 'escrowHolds', 'payouts.method', 'reviews.reviewer', 'whitelistingLicenses']);
 
         return view('deals.show', [
             'deal' => $deal,

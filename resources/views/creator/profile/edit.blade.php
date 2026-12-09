@@ -138,16 +138,40 @@
                     @for ($i = 0; $i < 3; $i++)
                         <div class="fld span2 row gap8" style="align-items:flex-end">
                             <div class="f1"><label for="pkg-type-{{ $i }}">Deliverable {{ $i + 1 }}</label>
-                                <select class="inp" id="pkg-type-{{ $i }}" name="items[{{ $i }}][deliverable_type]"><option value="">None</option>@foreach (\App\Support\ProfileOptions::DELIVERABLE_TYPES as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
+                                <select class="inp" id="pkg-type-{{ $i }}" name="items[{{ $i }}][deliverable_type]"><option value="">None</option>@foreach (\App\Support\ProfileOptions::DELIVERABLE_TYPES as $k => $l)<option value="{{ $k }}" @selected(old('items.'.$i.'.deliverable_type') === $k)>{{ $l }}</option>@endforeach</select></div>
                             <div class="f1"><label for="pkg-platform-{{ $i }}">Platform</label>
-                                <select class="inp" id="pkg-platform-{{ $i }}" name="items[{{ $i }}][platform]"><option value="">None</option>@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
-                            <div style="width:90px"><label for="pkg-qty-{{ $i }}">Qty</label><input class="inp" id="pkg-qty-{{ $i }}" type="number" min="1" max="20" name="items[{{ $i }}][quantity]" value="1"></div>
+                                <select class="inp" id="pkg-platform-{{ $i }}" name="items[{{ $i }}][platform]"><option value="">None</option>@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}" @selected(old('items.'.$i.'.platform') === $k)>{{ $l }}</option>@endforeach</select></div>
+                            <div style="width:90px"><label for="pkg-qty-{{ $i }}">Qty</label><input class="inp" id="pkg-qty-{{ $i }}" type="number" min="1" max="20" name="items[{{ $i }}][quantity]" value="{{ old('items.'.$i.'.quantity', 1) }}"></div>
                         </div>
                     @endfor
-                    @error('items', 'package')<div class="ferr span2">{{ $message }}</div>@enderror
+                    @error('items', 'package')<div class="ferr span2" id="pkg-items-hint">{{ $message }}</div>@enderror
                 </div>
                 <button class="btn dk sm" type="submit" style="margin-top:14px"><x-icon name="plus" :size="14" />Add to rate card</button>
             </form>
+            <script>
+                // The "add at least one deliverable" hint is server-rendered once
+                // after a failed submit, so it never re-evaluates as the user
+                // fixes the form. Hide it live as soon as any row has both a
+                // deliverable type and a platform selected. No dependencies.
+                (() => {
+                    const hint = document.getElementById('pkg-items-hint');
+                    if (!hint) return;
+                    const check = () => {
+                        let valid = false;
+                        for (let i = 0; i < 3; i++) {
+                            const type = document.getElementById('pkg-type-' + i);
+                            const platform = document.getElementById('pkg-platform-' + i);
+                            if (type && platform && type.value !== '' && platform.value !== '') { valid = true; break; }
+                        }
+                        hint.style.display = valid ? 'none' : '';
+                    };
+                    for (let i = 0; i < 3; i++) {
+                        document.getElementById('pkg-type-' + i)?.addEventListener('change', check);
+                        document.getElementById('pkg-platform-' + i)?.addEventListener('change', check);
+                    }
+                    check();
+                })();
+            </script>
         </section>
 
         {{-- Custom services (CustomService) --}}
@@ -169,21 +193,21 @@
             <form method="post" action="{{ route('creator.profile.services.store') }}" style="border-top:1px solid var(--line);margin-top:6px" novalidate>
                 @csrf
                 <div class="fgrid">
-                    <div class="fld"><label for="svc-title">Service name</label><input class="inp" id="svc-title" name="title" maxlength="120">
+                    <div class="fld"><label for="svc-title">Service name</label><input class="inp" id="svc-title" name="title" maxlength="120" value="{{ old('title') }}">
                         @error('title', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
                     <div class="fld"><label for="svc-platform">Platform</label>
-                        <select class="inp" id="svc-platform" name="platform">@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach<option value="multi">Several platforms</option></select>
+                        <select class="inp" id="svc-platform" name="platform">@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}" @selected(old('platform') === $k)>{{ $l }}</option>@endforeach<option value="multi" @selected(old('platform') === 'multi')>Several platforms</option></select>
                         @error('platform', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
-                    <div class="fld span2"><label for="svc-desc">Description</label><textarea class="inp" id="svc-desc" name="description" maxlength="2000" style="height:72px"></textarea>
+                    <div class="fld span2"><label for="svc-desc">Description</label><textarea class="inp" id="svc-desc" name="description" maxlength="2000" style="height:72px">{{ old('description') }}</textarea>
                         @error('description', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
-                    <div class="fld span2"><label for="svc-deliverables">What you deliver</label><input class="inp" id="svc-deliverables" name="deliverables" placeholder="1 Reel, 3 Stories, caption with link" maxlength="500">
+                    <div class="fld span2"><label for="svc-deliverables">What you deliver</label><input class="inp" id="svc-deliverables" name="deliverables" placeholder="1 Reel, 3 Stories, caption with link" maxlength="500" value="{{ old('deliverables') }}">
                         @error('deliverables', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
-                    <div class="fld"><label for="svc-duration">Length</label><input class="inp" id="svc-duration" name="duration_text" placeholder="60 seconds" maxlength="100"></div>
-                    <div class="fld"><label for="svc-days">Delivery time (days)</label><input class="inp" id="svc-days" type="number" min="1" max="90" name="delivery_days" value="3">
+                    <div class="fld"><label for="svc-duration">Length</label><input class="inp" id="svc-duration" name="duration_text" placeholder="60 seconds" maxlength="100" value="{{ old('duration_text') }}"></div>
+                    <div class="fld"><label for="svc-days">Delivery time (days)</label><input class="inp" id="svc-days" type="number" min="1" max="90" name="delivery_days" value="{{ old('delivery_days', 3) }}">
                         @error('delivery_days', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
                     <div class="fld"><label for="svc-rev">Revisions included</label>
-                        <select class="inp" id="svc-rev" name="revisions_included">@for ($r = 0; $r <= 3; $r++)<option value="{{ $r }}" @selected($r === 2)>{{ $r }}</option>@endfor</select></div>
-                    <div class="fld"><label for="svc-price">Price (BDT)</label><input class="inp" id="svc-price" type="number" min="100" name="price">
+                        <select class="inp" id="svc-rev" name="revisions_included">@for ($r = 0; $r <= 3; $r++)<option value="{{ $r }}" @selected((int) old('revisions_included', 2) === $r)>{{ $r }}</option>@endfor</select></div>
+                    <div class="fld"><label for="svc-price">Price (BDT)</label><input class="inp" id="svc-price" type="number" min="100" name="price" value="{{ old('price') }}">
                         @error('price', 'service')<div class="ferr">{{ $message }}</div>@enderror</div>
                     <div class="fld span2"><div class="choices"><label><input type="radio" name="pricing_mode" value="fixed" checked>Fixed price</label><label><input type="radio" name="pricing_mode" value="starting_from">Starting from</label></div></div>
                 </div>
@@ -209,13 +233,13 @@
                 <form method="post" action="{{ route('creator.profile.portfolio.store') }}" enctype="multipart/form-data" style="border-top:1px solid var(--line);margin-top:6px" novalidate>
                     @csrf
                     <div class="fgrid">
-                        <div class="fld"><label for="pf-title">Title</label><input class="inp" id="pf-title" name="title" maxlength="120">
+                        <div class="fld"><label for="pf-title">Title</label><input class="inp" id="pf-title" name="title" maxlength="120" value="{{ old('title') }}">
                             @error('title', 'portfolio')<div class="ferr">{{ $message }}</div>@enderror</div>
                         <div class="fld"><label for="pf-platform">Platform</label>
-                            <select class="inp" id="pf-platform" name="platform">@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
-                        <div class="fld span2"><label for="pf-url">Link to the Reel</label><input class="inp" id="pf-url" type="url" name="media_url" placeholder="https://" maxlength="500">
+                            <select class="inp" id="pf-platform" name="platform">@foreach (\App\Support\ProfileOptions::PLATFORMS as $k => $l)<option value="{{ $k }}" @selected(old('platform') === $k)>{{ $l }}</option>@endforeach</select></div>
+                        <div class="fld span2"><label for="pf-url">Link to the Reel</label><input class="inp" id="pf-url" type="url" name="media_url" placeholder="https://" maxlength="500" value="{{ old('media_url') }}">
                             @error('media_url', 'portfolio')<div class="ferr">{{ $message }}</div>@enderror</div>
-                        <div class="fld"><label for="pf-views">Views</label><input class="inp" id="pf-views" type="number" min="0" name="views"></div>
+                        <div class="fld"><label for="pf-views">Views</label><input class="inp" id="pf-views" type="number" min="0" name="views" value="{{ old('views') }}"></div>
                         <div class="fld"><label for="pf-thumb">Thumbnail</label><input class="inp" id="pf-thumb" type="file" name="thumbnail" accept="image/jpeg,image/png,image/webp" style="padding-top:9px">
                             @error('thumbnail', 'portfolio')<div class="ferr">{{ $message }}</div>@enderror</div>
                     </div>
@@ -241,13 +265,15 @@
             <form method="post" action="{{ route('creator.profile.availability.store') }}" style="border-top:1px solid var(--line);margin-top:12px" novalidate>
                 @csrf
                 <div class="fgrid">
-                    <div class="fld"><label for="av-from">From</label><input class="inp" id="av-from" type="date" name="from" min="{{ today()->toDateString() }}">
+                    <div class="fld"><label for="av-from">From</label><input class="inp" id="av-from" type="text" name="from" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" value="{{ old('from') }}">
+                        <div class="xs mute" style="margin-top:6px">Type the date as YYYY-MM-DD, today or later. Native date pickers split what you type across month/day/year segments, so a typed date can land in the wrong segment.</div>
                         @error('from', 'availability')<div class="ferr">{{ $message }}</div>@enderror</div>
-                    <div class="fld"><label for="av-to">To (optional)</label><input class="inp" id="av-to" type="date" name="to" min="{{ today()->toDateString() }}">
+                    <div class="fld"><label for="av-to">To (optional)</label><input class="inp" id="av-to" type="text" name="to" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" value="{{ old('to') }}">
+                        <div class="xs mute" style="margin-top:6px">Format: YYYY-MM-DD.</div>
                         @error('to', 'availability')<div class="ferr">{{ $message }}</div>@enderror</div>
                     <div class="fld"><label for="av-status">Status</label>
-                        <select class="inp" id="av-status" name="status">@foreach (\App\Support\ProfileOptions::AVAILABILITY_STATUSES as $k => $l)<option value="{{ $k }}">{{ $l }}</option>@endforeach</select></div>
-                    <div class="fld"><label for="av-note">Note (optional)</label><input class="inp" id="av-note" name="note" maxlength="255" placeholder="Travelling"></div>
+                        <select class="inp" id="av-status" name="status">@foreach (\App\Support\ProfileOptions::AVAILABILITY_STATUSES as $k => $l)<option value="{{ $k }}" @selected(old('status') === $k)>{{ $l }}</option>@endforeach</select></div>
+                    <div class="fld"><label for="av-note">Note (optional)</label><input class="inp" id="av-note" name="note" maxlength="255" placeholder="Travelling" value="{{ old('note') }}"></div>
                 </div>
                 <button class="btn dk sm" type="submit" style="margin-top:14px"><x-icon name="calendar" :size="14" />Set dates</button>
             </form>

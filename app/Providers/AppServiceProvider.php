@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Domain\Money\CommissionCalculator;
 use App\Domain\Social\NightlySnapshotService;
+use App\Domain\TriplePay\AffiliateTracker;
+use App\Domain\TriplePay\TriplePayCalculator;
 use App\Domain\Social\SandboxSocialApiClient;
 use App\Domain\Social\SocialApiClient;
 use App\Domain\Social\TrendScoreService;
@@ -22,6 +24,11 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(CommissionCalculator::class, fn () => CommissionCalculator::fromConfig());
         $this->app->singleton(TrendScoreService::class, fn () => TrendScoreService::fromConfig());
+        // TriplePayCalculator takes primitive ints, so the container cannot
+        // build it (or AffiliateTracker) on its own — without these the
+        // promo-code route 500s on every call.
+        $this->app->singleton(TriplePayCalculator::class, fn () => TriplePayCalculator::fromConfig());
+        $this->app->singleton(AffiliateTracker::class, fn ($app) => new AffiliateTracker($app->make(TriplePayCalculator::class)));
 
         // Sandbox fixture client only while TRENDSTAR_SOCIAL_SANDBOX is on.
         // In production mode the client deliberately throws: no real

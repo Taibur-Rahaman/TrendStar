@@ -57,13 +57,45 @@
                         <form method="post" action="{{ route('campaigns.applications.shortlist', [$campaign, $application]) }}">@csrf<button class="btn gh" type="submit">Shortlist</button></form>
                         <form method="post" action="{{ route('campaigns.applications.reject', [$campaign, $application]) }}">@csrf<button class="btn gh" type="submit">Reject</button></form>
                     @endif
-                    @if (in_array($application->status, ['pending', 'shortlisted'], true))
-                        <form method="post" action="{{ route('campaigns.applications.hire', [$campaign, $application]) }}">@csrf
-                            <input type="hidden" name="milestone_mode" value="full_upfront">
-                            <button class="btn or" type="submit">Hire</button></form>
-                    @endif
                 </span>
             </div>
+            @if (in_array($application->status, ['pending', 'shortlisted'], true))
+                <form method="post" action="{{ route('campaigns.applications.hire', [$campaign, $application]) }}" style="padding:14px 0 12px;border-top:1px solid var(--line)">
+                    @csrf
+                    <div class="lbl" style="margin-bottom:8px">Hire {{ $application->creator->name }} — add-ons are optional and added to the quoted rate</div>
+                    <div class="choices" style="margin-bottom:10px">
+                        @foreach (\App\Domain\Deals\AddonCatalog::codes() as $code)
+                            <label><input type="checkbox" name="addons[{{ $code }}][code]" value="{{ $code }}" data-whitelist-toggle="{{ $code === 'whitelisting' ? '1' : '0' }}" @checked(in_array($code, collect(old('addons', []))->pluck('code')->all(), true))> {{ \App\Domain\Deals\AddonCatalog::labelFor($code) }}@if ($code === 'whitelisting') (30–50% of base — pick the rate below)@else (+{{ \App\Support\Money::format(\App\Domain\Deals\AddonCatalog::priceFor($code, (int) $application->quoted_rate_minor), $campaign->currency) }})@endif</label>
+                        @endforeach
+                    </div>
+                    <div class="fld" style="margin:0 0 10px;max-width:240px"><label for="wl-rate-{{ $application->id }}">Whitelisting rate (only when whitelisting is ticked)</label>
+                        <select class="inp" id="wl-rate-{{ $application->id }}" name="addons[whitelisting][rate]" data-whitelist-rate disabled>
+                            @foreach (\App\Domain\Deals\AddonCatalog::WHITELISTING_RATES as $rate)
+                                <option value="{{ $rate }}" @selected((int) old('addons.whitelisting.rate', \App\Domain\Deals\AddonCatalog::DEFAULT_WHITELISTING_RATE) === $rate)>{{ $rate }}%</option>
+                            @endforeach
+                        </select></div>
+                    <div class="choices" style="margin-bottom:12px">
+                        <label><input type="radio" name="milestone_mode" value="full_upfront" @checked(old('milestone_mode', 'full_upfront') === 'full_upfront')> Pay everything upfront</label>
+                        <label><input type="radio" name="milestone_mode" value="split_50_50" @checked(old('milestone_mode') === 'split_50_50')> 50/50 — half now, half on approval</label>
+                    </div>
+                    @error('addons')<div class="ferr">{{ $message }}</div>@enderror
+                    @error('milestone_mode')<div class="ferr">{{ $message }}</div>@enderror
+                    <button class="btn or" type="submit">Hire</button>
+                </form>
+            @endif
         @endforeach
     </div>
+    <script>
+        // A whitelisting rate must only submit when whitelisting itself is
+        // ticked — otherwise the hire request fails validation (rate with no
+        // add-on code). No dependencies.
+        document.querySelectorAll('[data-whitelist-toggle="1"]').forEach((box) => {
+            const form = box.closest('form');
+            const rate = form?.querySelector('[data-whitelist-rate]');
+            if (!rate) return;
+            const sync = () => { rate.disabled = !box.checked; };
+            box.addEventListener('change', sync);
+            sync();
+        });
+    </script>
     @endif
