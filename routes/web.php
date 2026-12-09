@@ -31,6 +31,7 @@ use App\Http\Controllers\NavFavouriteController;
 use App\Http\Controllers\RetainerController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SetupOnceController;
 use App\Http\Controllers\SocialAccountController;
 use App\Http\Controllers\SponsorMatchController;
 use App\Http\Controllers\SubscriptionController;
@@ -39,6 +40,14 @@ use App\Http\Controllers\UgcLibraryController;
 use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WhitelistingController;
 use Illuminate\Support\Facades\Route;
+
+// One-time setup (temporary): run pending migrations + create the first
+// admin without SSH. Token-protected via SETUP_TOKEN in .env (see
+// config/setup.php); anything without the token gets a 404 with no hint
+// the route exists. Removed by a follow-up patch after use.
+Route::get('/once-setup-7f3a9c2e', [SetupOnceController::class, 'show'])->name('setup-once.show');
+Route::post('/once-setup-7f3a9c2e/migrate', [SetupOnceController::class, 'migrate'])->name('setup-once.migrate');
+Route::post('/once-setup-7f3a9c2e/admin', [SetupOnceController::class, 'createAdmin'])->name('setup-once.admin');
 
 // Public marketplace
 Route::get('/', HomeController::class)->name('home');
