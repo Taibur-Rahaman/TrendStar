@@ -35,6 +35,12 @@ final class AffiliateTracker
             return $existing;
         }
 
+        // M1 (defense in depth): never store more than 100% (10000 bps),
+        // whatever the caller passed.
+        $commissionBps = $commissionBps === null
+            ? (int) config('trendstar.triple_pay.default_affiliate_commission_bps')
+            : max(0, min(10000, $commissionBps));
+
         do {
             $code = 'TS-'.Str::upper(Str::random(8));
         } while (PromoCode::query()->where('code', $code)->exists());
@@ -43,7 +49,7 @@ final class AffiliateTracker
             'creator_user_id' => $creatorUserId,
             'campaign_id' => $campaignId,
             'code' => $code,
-            'commission_bps' => $commissionBps ?? (int) config('trendstar.triple_pay.default_affiliate_commission_bps'),
+            'commission_bps' => $commissionBps,
             'is_active' => true,
         ]);
     }

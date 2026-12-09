@@ -46,7 +46,11 @@ return [
     // Connected social stats (Lane K). OAuth is optional and read-only.
     'social' => [
         // Sandbox fixture client until real Meta / Google / TikTok apps exist.
-        'sandbox' => (bool) env('TRENDSTAR_SOCIAL_SANDBOX', true),
+        // M4: OFF by default — sandbox tokens must be explicitly enabled and
+        // only ever work in local/testing environments (see
+        // OAuthConnectService::isSandbox()). Production must never accept a
+        // self-asserted "connected" account.
+        'sandbox' => (bool) env('TRENDSTAR_SOCIAL_SANDBOX', false),
         // Tokens expire after this many days; reconnect reminders start before that.
         'token_expiry_days' => 60,
         'reconnect_reminder_days' => 7,

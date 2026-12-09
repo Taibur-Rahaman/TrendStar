@@ -58,14 +58,14 @@ final class TriplePayCalculator
         return intdiv($views * $rate, 1000);
     }
 
-    /** Commission on a sale, in basis points (1000 bps = 10%). */
+    /** Commission on a sale, in basis points (1000 bps = 10%). Never pays more than 100% — the rate is clamped even if a stored bps is out of range. */
     public function commission(int $saleMinor, ?int $commissionBps = null): int
     {
         if ($saleMinor < 0) {
             throw new InvalidArgumentException('Sale amount cannot be negative.');
         }
 
-        $bps = $commissionBps ?? $this->defaultCommissionBps;
+        $bps = max(0, min(10000, $commissionBps ?? $this->defaultCommissionBps));
 
         return intdiv($saleMinor * $bps, 10000);
     }

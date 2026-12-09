@@ -82,6 +82,10 @@ class DealPayoutMethodTest extends TestCase
         $deal = $this->deal($brand, $creator);
         $deal->forceFill(['payout_method' => 'p2p', 'payout_channel' => 'wise', 'guarantee_applies' => false])->save();
 
+        // Security fix H2: receipt confirmation needs a closable state —
+        // the fixture moves the deal to in_hold (work progressed) first.
+        $deal->forceFill(['status' => 'in_hold'])->save();
+
         $this->actingAs($creator)->post(route('deals.payout.confirm', $deal))->assertRedirect(route('deals.payout', $deal));
 
         $this->assertSame('paid_out', $deal->fresh()->status);

@@ -38,7 +38,10 @@ class StoreUgcListingRequest extends FormRequest
             'description' => $data['description'] ?? null,
             'niche' => $data['niche'],
             'duration_seconds' => $data['duration_seconds'] ?? null,
-            'video_path' => $this->file('video')->store('ugc/videos', 'public'),
+            // L6: videos live on the PRIVATE disk — the full video is only
+            // served through the license-gated download() route, never via
+            // a public URL. Thumbnails stay public: they are previews.
+            'video_path' => $this->file('video')->store('ugc/videos', 'local'),
             'thumbnail_path' => $this->hasFile('thumbnail')
                 ? $this->file('thumbnail')->store('ugc/thumbnails', 'public')
                 : null,

@@ -40,7 +40,6 @@ Route::middleware('auth')->group(function () {
     Route::get('/challenges/{challenge}', [ChallengeController::class, 'show'])->name('challenges.show');
     Route::post('/challenges/{challenge}/entries', [ChallengeController::class, 'submitEntry'])->name('challenges.entries.store');
     Route::post('/challenge-entries/{entry}/views', [ChallengeController::class, 'recordViews'])->name('challenge-entries.views.store');
-    Route::post('/challenges/{challenge}/judge', [ChallengeController::class, 'judge'])->name('challenges.judge');
 
     // Gifting / Seeding
     Route::get('/gifts', [GiftingController::class, 'index'])->name('gifts.index');
@@ -48,3 +47,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/gifts/{shipment}/transition', [GiftingController::class, 'transition'])->name('gifts.transition');
     Route::get('/seeders/shortlist', [SeederShortlistController::class, 'index'])->name('seeders.shortlist');
 });
+
+// Judging is admin-only (security fix H1): the route accepts either guard
+// for authentication, but the controller requires the admin guard — a
+// marketplace-only session gets 403, not a silent pass.
+Route::post('/challenges/{challenge}/judge', [ChallengeController::class, 'judge'])
+    ->middleware('auth:web,admin')->name('challenges.judge');

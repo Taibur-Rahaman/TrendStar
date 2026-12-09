@@ -119,6 +119,19 @@ class CommissionSettings
     /** @param  array<string, mixed>  $data */
     public function update(array $data, Admin $admin): void
     {
+        // L3: cashback can never exceed the commission — CommissionCalculator
+        // throws when it does, which would 500 every money flow until the
+        // settings are fixed. Check the EFFECTIVE values (submitted value
+        // or the live value when a field is not in this save), so partial
+        // saves cannot create an invalid pair in either direction.
+        $commission = (int) ($data['creator_commission_percent'] ?? self::effectiveValue('creator_commission_percent'));
+        $cashback = (int) ($data['monthly_cashback_percent'] ?? self::effectiveValue('monthly_cashback_percent'));
+        if ($cashback > $commission) {
+            throw new InvalidArgumentException(
+                "Monthly cashback ({$cashback}%) cannot exceed the creator commission ({$commission}%)."
+            );
+        }
+
         foreach ($data as $key => $value) {
             if (in_array($key, self::EDITABLE_MONEY_KEYS, true)) {
                 $old = self::effectiveValue($key);

@@ -5,12 +5,16 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Services\Admin\AdminAudit;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Brief 8a #74, #75, #77: create, disable / re-enable admins, change and
@@ -97,9 +101,41 @@ class AdminAccountController extends Controller
 
         $target->forceFill(['password' => $data['password'], 'remember_token' => null])->save();
 
+        // L5: a reset must end the target's other sessions (e.g. after a
+        // suspected compromise) — clearing remember_token alone leaves them
+        // valid until they expire.
+        $this->invalidateAdminSessions($target);
+
         AdminAudit::log($request->user('admin'), 'admin.password_reset', Admin::class, $target->id, null, $request->ip());
 
         return back()->with('status', "Password reset for {$target->email}.");
+    }
+
+    /**
+     * Delete every database session that holds the target admin's login.
+     * The sessions table stores the serialized session; the admin guard's
+     * login key is `login_admin_<sha1(SessionGuard::class)>`. Best-effort:
+     * if the table is missing (or the driver is not database) the password
+     * reset itself has already succeeded.
+     */
+    private function invalidateAdminSessions(Admin $target): void
+    {
+        try {
+            if (! Schema::hasTable('sessions')) {
+                return;
+            }
+
+            $loginKey = 'login_admin_'.sha1(SessionGuard::class);
+
+            foreach (DB::table('sessions')->select('id', 'payload')->get() as $row) {
+                $data = @unserialize((string) $row->payload);
+                if (is_array($data) && isset($data[$loginKey]) && (int) $data[$loginKey] === (int) $target->id) {
+                    DB::table('sessions')->where('id', $row->id)->delete();
+                }
+            }
+        } catch (Throwable) {
+            // Session invalidation must never break the password reset.
+        }
     }
 
     /** Any admin changes their own password (#77 change). */

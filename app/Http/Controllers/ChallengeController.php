@@ -49,6 +49,18 @@ class ChallengeController extends Controller
 
     public function recordViews(Request $request, ChallengeEntry $entry): RedirectResponse
     {
+        // H1: only the pool's brand or the entry's own creator may report
+        // views — a third party could otherwise crown any entry (including
+        // their own) or zero out a rival, and views decide the prizes.
+        $entry->loadMissing('pool');
+        $user = $request->user();
+        abort_unless(
+            (int) $entry->pool->brand_user_id === (int) $user->id
+                || (int) $entry->creator_user_id === (int) $user->id,
+            403,
+            'Only the challenge brand or the entry creator can report views.'
+        );
+
         $data = $request->validate([
             'views' => ['required', 'integer', 'min:0'],
         ]);
@@ -58,9 +70,11 @@ class ChallengeController extends Controller
         return back()->with('status', 'View report recorded. Views outside the 30-day window do not count.');
     }
 
-    /** Admin-only in the merged tree (admin gate lives outside this lane). */
+    /** Admin-only: the admin gate lives in this controller, not in a comment. */
     public function judge(Request $request, ChallengePool $challenge): RedirectResponse
     {
+        abort_unless(auth('admin')->check(), 403, 'Only an admin can judge a challenge.');
+
         $this->challenges->judge($challenge);
 
         return back()->with('status', 'Challenge judged. Prizes and participation are in the 7-day hold.');

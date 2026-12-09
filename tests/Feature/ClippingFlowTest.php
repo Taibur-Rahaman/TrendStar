@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Mode;
 use App\Models\Admin;
 use App\Models\Campaign;
 use App\Models\Deal;
@@ -253,7 +254,9 @@ class ClippingFlowTest extends TestCase
 
     private function brand(): User
     {
-        return User::create(['name' => 'Brand', 'email' => 'brand-'.uniqid().'@example.com', 'password' => 'secret123A']);
+        // Security fix M5: clipping campaigns need Brand mode — the helper
+        // user must actually be in Brand mode for the flow to work.
+        return User::create(['name' => 'Brand', 'email' => 'brand-'.uniqid().'@example.com', 'password' => 'secret123A', 'active_mode' => Mode::Brand]);
     }
 
     private function creator(bool $verified = true): User

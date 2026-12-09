@@ -51,9 +51,11 @@
     @endif
 
     @if ($pool->status === 'escrowed')
+        @auth('admin')
         <form method="post" action="{{ route('challenges.judge', $pool) }}" style="margin-top:16px">
             @csrf
             <button class="btn or" type="submit">Judge challenge</button>
         </form>
+        @endauth
     @endif
 </x-app-shell>

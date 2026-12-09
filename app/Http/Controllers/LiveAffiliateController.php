@@ -15,11 +15,19 @@ class LiveAffiliateController extends Controller
 
     public function store(Request $request, LiveSession $liveSession): RedirectResponse
     {
+        // H1/M2: only the session's brand may record a sale — a sale credits
+        // the creator, so anyone else recording one fabricates earnings.
+        // The order reference is required and stored so settlement can later
+        // reconcile the sale against a real order (no order system exists
+        // yet to verify it against live).
+        abort_unless((int) $liveSession->brand_user_id === (int) $request->user()->id, 403, 'Only the session brand can record a sale.');
+
         $data = $request->validate([
             'sale_amount' => ['required', 'integer', 'min:1', 'max:100000000'],
+            'order_reference' => ['required', 'string', 'max:255'],
         ]);
 
-        $this->affiliate->recordSale($liveSession, $data['sale_amount'] * 100);
+        $this->affiliate->recordSale($liveSession, $data['sale_amount'] * 100, $data['order_reference']);
 
         return back()->with('status', 'Affiliate sale recorded. The creator net is held for 7 days.');
     }

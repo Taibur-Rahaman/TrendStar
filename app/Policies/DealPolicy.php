@@ -66,6 +66,25 @@ class DealPolicy
         return $deal->isParty($user) ? Response::allow() : Response::deny('This payout is private to the deal parties.');
     }
 
+    /**
+     * H2: choosing the payout rail is the brand's decision (the payer) and
+     * it is locked once the deal is funded. Either party switching the rail
+     * mid-deal could strip the escrow guarantee unilaterally and strand a
+     * funded hold; a mid-deal change needs both parties' agreement, which
+     * has no mechanism yet, so it is refused outright.
+     */
+    public function selectPayoutRail(User $user, Deal $deal): Response
+    {
+        if (! $deal->isBrand($user)) {
+            return Response::deny('Only the brand can change the payout rail.');
+        }
+        if ($deal->status !== 'awaiting_escrow') {
+            return Response::deny('The payout rail is locked once the deal is funded.');
+        }
+
+        return Response::allow();
+    }
+
     public function confirmPayout(User $user, Deal $deal): Response
     {
         if (! $deal->isCreator($user)) {

@@ -55,6 +55,9 @@ class SocialAccountFlowTest extends TestCase
 
     public function test_sandbox_connect_flow_creates_the_account(): void
     {
+        // Security fix M4: the sandbox is opt-in now — enable it explicitly.
+        config(['trendstar.social.sandbox' => true]);
+
         $user = $this->user();
 
         $connect = $this->actingAs($user)->get('/social-accounts/connect/instagram');

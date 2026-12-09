@@ -14,6 +14,14 @@ class SnapshotSocialStatsCommandTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Security fix M4: the sandbox is off by default — these tests
+        // exercise the sandbox fixture client, so they opt in explicitly.
+        config(['trendstar.social.sandbox' => true]);
+    }
+
     private function account(array $overrides = []): SocialAccount
     {
         $user = User::create(['name' => 'Creator', 'email' => 'c@example.com', 'password' => 'secret123A']);

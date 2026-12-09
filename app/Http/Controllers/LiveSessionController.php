@@ -57,6 +57,8 @@ class LiveSessionController extends Controller
 
     public function markEscrowed(Request $request, LiveSession $liveSession): RedirectResponse
     {
+        $this->authorizeSessionParty($request, $liveSession);
+
         $this->sessions->markEscrowed($liveSession);
 
         return back()->with('status', 'Session escrowed. The payments lane charges the brand here.');
@@ -64,6 +66,8 @@ class LiveSessionController extends Controller
 
     public function start(Request $request, LiveSession $liveSession): RedirectResponse
     {
+        $this->authorizeSessionParty($request, $liveSession);
+
         $this->sessions->start($liveSession);
 
         return back()->with('status', 'Session is live.');
@@ -71,6 +75,8 @@ class LiveSessionController extends Controller
 
     public function complete(Request $request, LiveSession $liveSession): RedirectResponse
     {
+        $this->authorizeSessionParty($request, $liveSession);
+
         $data = $request->validate([
             'views' => ['required', 'integer', 'min:0'],
             'comments' => ['required', 'integer', 'min:0'],
@@ -87,8 +93,27 @@ class LiveSessionController extends Controller
 
     public function cancel(Request $request, LiveSession $liveSession): RedirectResponse
     {
+        $this->authorizeSessionParty($request, $liveSession);
+
         $this->sessions->cancel($liveSession);
 
         return back()->with('status', 'Live session cancelled.');
+    }
+
+    /**
+     * H1: only a party to the session (its brand or its creator) may drive
+     * its lifecycle. The show page renders the same buttons to both parties,
+     * so the check is party-level, not per-action — the hole being closed
+     * is third-party control of someone else's session and report.
+     */
+    private function authorizeSessionParty(Request $request, LiveSession $liveSession): void
+    {
+        $user = $request->user();
+        abort_unless(
+            (int) $liveSession->brand_user_id === (int) $user->id
+                || (int) $liveSession->creator_user_id === (int) $user->id,
+            403,
+            'Only the session brand or creator can do this.'
+        );
     }
 }

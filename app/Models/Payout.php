@@ -14,7 +14,16 @@ use Illuminate\Support\Str;
  */
 class Payout extends Model
 {
-    protected $guarded = ['id'];
+    /** L2: explicit allow-list (see Deal::$fillable for the reasoning). */
+    protected $fillable = [
+        'deal_id',
+        'deal_milestone_id',
+        'user_id',
+        'amount_minor',
+        'currency',
+        'status',
+        'hold_release_at',
+    ];
 
     protected function casts(): array
     {

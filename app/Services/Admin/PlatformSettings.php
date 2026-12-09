@@ -93,7 +93,7 @@ final class PlatformSettings
             'bio_code_recheck_days' => ['verification', 'Bio badge re-check (days)', 'int', 'trendstar.bio_code.recheck_days', $int(1, 365), '1 to 365.'],
             'social_token_expiry_days' => ['verification', 'Social token expiry (days)', 'int', 'trendstar.social.token_expiry_days', $int(1, 365), '1 to 365.'],
             'social_reconnect_days' => ['verification', 'Reconnect reminder (days before expiry)', 'int', 'trendstar.social.reconnect_reminder_days', $int(1, 60), '1 to 60, and shorter than the token expiry.'],
-            'social_sandbox' => ['verification', 'Social sandbox', 'bool', 'trendstar.social.sandbox', ['boolean'], 'Stays on until live platform clients exist.'],
+            'social_sandbox' => ['verification', 'Social sandbox', 'bool', 'trendstar.social.sandbox', ['boolean'], 'Off by default. Only enable in local/testing — production ignores it. No live platform client exists yet, so the nightly snapshot has no client while it is off.'],
 
             // ---------------------------------------------------- clipping / uploads / categories
             'clipping_window_days' => ['content', 'Clipping window (days)', 'int', 'trendstar.clipping.window_days', $int(1, 365), '1 to 365.'],
@@ -309,9 +309,11 @@ final class PlatformSettings
         }
 
         if (isset($defs['social_sandbox'])) {
-            if ((int) $input['social_sandbox'] !== 1) {
-                $errors['social_sandbox'] = 'The sandbox cannot be turned off yet: no live platform client exists, so switching it off would break every social check.';
-            }
+            // M4: the sandbox is opt-in (off by default). The old check that
+            // forced it ON on every save is removed — it would silently
+            // re-enable the sandbox the first time an admin saved this
+            // section. With it off, the nightly snapshot has no client and
+            // fails loudly until a live platform client exists.
             if ($n('social_reconnect_days') >= $n('social_token_expiry_days')) {
                 $errors['social_reconnect_days'] = 'The reminder must come before the token expires.';
             }

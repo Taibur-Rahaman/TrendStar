@@ -35,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
         // per-platform API client exists yet, so nothing may silently
         // read fake numbers as live data.
         $this->app->bind(SocialApiClient::class, function () {
-            if ((bool) config('trendstar.social.sandbox', true)) {
+            if ((bool) config('trendstar.social.sandbox', false)) {
                 return new SandboxSocialApiClient;
             }
 

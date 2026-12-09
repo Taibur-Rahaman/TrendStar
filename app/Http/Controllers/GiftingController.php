@@ -15,7 +15,11 @@ class GiftingController extends Controller
 
     public function index(Request $request): View
     {
+        // H1: a user sees only the shipments they are a party to — never
+        // every brand's and creator's shipments.
+        $user = $request->user();
         $shipments = GiftShipment::query()
+            ->where(fn ($q) => $q->where('brand_user_id', $user->id)->orWhere('creator_user_id', $user->id))
             ->with(['brand', 'creator'])
             ->latest()
             ->paginate(20);
@@ -42,6 +46,16 @@ class GiftingController extends Controller
 
     public function transition(Request $request, GiftShipment $shipment): RedirectResponse
     {
+        // H1: only the shipment's brand or creator may move it — a third
+        // party could otherwise flip any shipment's status and its seeder score.
+        $user = $request->user();
+        abort_unless(
+            (int) $shipment->brand_user_id === (int) $user->id
+                || (int) $shipment->creator_user_id === (int) $user->id,
+            403,
+            'Only the shipment brand or creator can change its status.'
+        );
+
         $data = $request->validate([
             'status' => ['required', 'string', 'in:shipped,received,posted,no_post,lost'],
             'post_url' => ['nullable', 'url', 'max:500'],

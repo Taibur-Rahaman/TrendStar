@@ -7,7 +7,17 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class ChallengePrize extends Model
 {
-    protected $guarded = ['id'];
+    /** L2: explicit allow-list (see Deal::$fillable for the reasoning). */
+    protected $fillable = [
+        'challenge_pool_id',
+        'challenge_entry_id',
+        'creator_user_id',
+        'deal_id',
+        'kind',
+        'rank',
+        'gross_minor',
+        'currency',
+    ];
 
     public function pool(): BelongsTo
     {

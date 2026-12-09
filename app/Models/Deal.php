@@ -20,7 +20,44 @@ class Deal extends Model
 {
     use SoftDeletes;
 
-    protected $guarded = ['id'];
+    /**
+     * L2: explicit allow-list, not $guarded = ['id']. Every field here is
+     * used by a server-side Deal::create call site (hire / bulk hire /
+     * rebook / retainer / UGC purchase / clipping hire) or by a test
+     * fixture. Money and state columns that no create site ever sets —
+     * payout_method, payout_channel, payout_details, payout_confirmed_*,
+     * base_amount_minor, gateway_fee_minor, referral_*, posted_at,
+     * dispute_deadline_at, escrowed_at, completed_at, is_duo — are NOT
+     * mass-assignable; only forceFill() inside the domain services may
+     * change them. No controller passes request data into Deal::create
+     * or Deal::update (audit-verified).
+     */
+    protected $fillable = [
+        'reference',
+        'campaign_id',
+        'brand_user_id',
+        'creator_user_id',
+        'title',
+        'source',
+        'amount_minor',
+        'currency',
+        'addons_amount_minor',
+        'milestone_mode',
+        'guarantee_applies',
+        'status',
+        'commission_minor',
+        'platform_cut_minor',
+        'cashback_minor',
+        'creator_net_minor',
+        'funded_at',
+        'approved_at',
+        'payout_release_at',
+        'paid_out_at',
+        'draft_submitted_at',
+        'draft_review_due_at',
+        'flagged_at',
+        'retainer_id',
+    ];
 
     /**
      * In-memory defaults (Lane K): DB column defaults do NOT appear on a model

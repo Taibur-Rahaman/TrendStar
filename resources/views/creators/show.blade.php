@@ -80,7 +80,7 @@
                             @if ($item->thumbnail_path)<img src="{{ \App\Support\WebpImage::url($item->thumbnail_path) }}" alt="{{ $item->title }}" loading="lazy">@endif
                             <div class="shade"></div>
                             @if ($item->platform)<div class="plat"><span><x-icon :name="$item->platform" :size="12" /></span></div>@endif
-                            @if ($item->views_at_upload)<span class="dur">{{ \App\Support\Money::compact((int) $item->views_at_upload) }} views</span>@endif
+                            @if ($item->views_at_upload)<span class="dur">{{ \App\Support\Money::compact((int) $item->views_at_upload) }} views · self-reported</span>@endif
                         </div>
                         <div class="meta"><div class="b sm">{{ $item->title }}</div></div>
                     </a>

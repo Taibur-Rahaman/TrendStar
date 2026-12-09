@@ -38,6 +38,9 @@ class OAuthConnectServiceTest extends TestCase
 
     public function test_sandbox_token_last_sixty_days(): void
     {
+        // Security fix M4: the sandbox is opt-in now — enable it explicitly.
+        config(['trendstar.social.sandbox' => true]);
+
         $user = $this->user();
         $service = new OAuthConnectService;
 

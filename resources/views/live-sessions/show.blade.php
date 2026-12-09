@@ -58,6 +58,7 @@
             <form method="post" action="{{ route('live-sessions.sales.store', $session) }}" style="display:flex;gap:10px;margin-top:14px">
                 @csrf
                 <input type="number" name="sale_amount" placeholder="Sale amount (BDT)" required min="1" style="flex:1">
+                <input type="text" name="order_reference" placeholder="Order / payment reference" required maxlength="255" style="flex:1">
                 <button class="btn or" type="submit">Record sale</button>
             </form>
         @endif

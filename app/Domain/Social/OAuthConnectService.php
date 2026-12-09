@@ -22,9 +22,15 @@ use RuntimeException;
  */
 final class OAuthConnectService
 {
+    /**
+     * M4: sandbox mode is only real in local/testing environments, even if
+     * the env flag is set. In production the flag is ignored, so a live
+     * callback can never mint a self-asserted "connected" account.
+     */
     public function isSandbox(): bool
     {
-        return (bool) config('trendstar.social.sandbox', true);
+        return (bool) config('trendstar.social.sandbox', false)
+            && app()->environment('local', 'testing');
     }
 
     /** Authorization URL for the provider, with a CSRF state stored server-side. */

@@ -113,12 +113,14 @@ class PlatformSettingsTest extends TestCase
         $this->save('deals', ['whitelisting_fee_percent' => 60])->assertSessionHasErrors('whitelisting_fee_percent');
         $this->save('deals', ['whitelisting_durations' => '30, 0'])->assertSessionHasErrors('whitelisting_durations');
         $this->save('deals', ['ladder_star_deals' => 1])->assertSessionHasErrors('ladder_star_deals');
-        $this->save('verification', ['social_sandbox' => '0'])->assertSessionHasErrors('social_sandbox');
+        $this->save('verification', ['social_sandbox' => '0'])->assertRedirect();
         $this->save('verification', ['social_reconnect_days' => 60, 'social_token_expiry_days' => 30])->assertSessionHasErrors('social_reconnect_days');
         $this->save('content', ['ugc_max_thumbnail_kb' => 10])->assertSessionHasErrors('ugc_max_thumbnail_kb');
 
         $this->assertSame(0, AdminAuditLog::query()->count());
-        $this->assertTrue((bool) config('trendstar.social.sandbox'));
+        // Security fix M4: the sandbox ships OFF — the old assertion that
+        // the default is on, and the old force-on check, are gone.
+        $this->assertFalse((bool) config('trendstar.social.sandbox'));
     }
 
     public function test_categories_are_editable_but_keys_in_use_cannot_be_removed(): void

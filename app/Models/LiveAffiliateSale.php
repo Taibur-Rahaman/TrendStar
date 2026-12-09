@@ -7,7 +7,20 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class LiveAffiliateSale extends Model
 {
-    protected $guarded = ['id'];
+    /** L2: explicit allow-list (see Deal::$fillable for the reasoning). */
+    protected $fillable = [
+        'live_session_id',
+        'creator_user_id',
+        'sale_amount_minor',
+        'order_reference',
+        'rate_percent',
+        'commission_minor',
+        'platform_cut_minor',
+        'creator_net_minor',
+        'currency',
+        'payout_release_at',
+        'status',
+    ];
 
     protected function casts(): array
     {

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Domain\Clipping\RateFloorResolver;
+use App\Models\Campaign;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
@@ -10,7 +11,10 @@ class StoreClippingCampaignRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user() !== null;
+        // M5: same rule as regular campaigns — only Brand mode may post a
+        // campaign. Any signed-in account could previously post a clipping
+        // campaign and appear as a brand.
+        return $this->user()->can('create', Campaign::class);
     }
 
     public function rules(): array

@@ -19,7 +19,7 @@ class UgcLibraryTest extends TestCase
 
     public function test_creator_can_upload_a_video(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $creator = $this->creator();
 
         $this->actingAs($creator)->post('/ugc', $this->listingPayload())
@@ -30,12 +30,12 @@ class UgcLibraryTest extends TestCase
         $this->assertSame('active', $listing->status);
         $this->assertSame(100_000, (int) $listing->nonexclusive_price_minor);
         $this->assertSame(250_000, (int) $listing->exclusive_price_minor);
-        Storage::disk('public')->assertExists($listing->video_path);
+        Storage::disk('local')->assertExists($listing->video_path);
     }
 
     public function test_exclusive_price_must_be_at_least_the_non_exclusive_price(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         $creator = $this->creator();
 
         $this->actingAs($creator)->post('/ugc', $this->listingPayload(['exclusive_price' => 500]))
@@ -61,10 +61,10 @@ class UgcLibraryTest extends TestCase
 
     public function test_non_exclusive_buy_creates_licence_and_download_for_the_buying_brand(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
         [$creator, $brand, $other] = [$this->creator(), $this->brand(), $this->brand()];
         $listing = $this->makeListing($creator);
-        Storage::disk('public')->put($listing->video_path, 'fake-video-bytes');
+        Storage::disk('local')->put($listing->video_path, 'fake-video-bytes');
 
         $this->actingAs($brand)->post("/ugc/{$listing->id}/buy", ['license_type' => 'non_exclusive'])
             ->assertRedirect();

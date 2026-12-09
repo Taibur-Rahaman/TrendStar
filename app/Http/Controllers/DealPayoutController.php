@@ -11,6 +11,7 @@ use App\Models\Payout;
 use App\Models\PayoutMethod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -83,7 +84,7 @@ class DealPayoutController extends Controller
     /** Lane K: choose the payout rail for this deal (record + route only). */
     public function update(Request $request, Deal $deal, DealPayoutService $service): RedirectResponse
     {
-        $this->authorize('viewPayout', $deal);
+        $this->authorize('selectPayoutRail', $deal);
 
         $data = $request->validate([
             'payout_method' => ['required', Rule::enum(PayoutRail::class)],
@@ -101,11 +102,24 @@ class DealPayoutController extends Controller
             'network' => $data['network'] ?? null,
         ]);
 
+        $previousMethod = $deal->payoutMethod()->value;
         try {
             $service->selectMethod($deal, $method, $data['payout_channel'], $details);
         } catch (InvalidArgumentException|RuntimeException $e) {
             return back()->withErrors(['payout_method' => $e->getMessage()])->withInput();
         }
+
+        // H2: rail changes are money decisions — log them (the admin audit
+        // log needs an Admin actor, so marketplace rail changes go to the
+        // application log with the deal and actor attached).
+        Log::info('deal.payout_rail_changed', [
+            'deal_id' => $deal->id,
+            'actor_user_id' => $request->user()->id,
+            'previous_method' => $previousMethod,
+            'method' => $method->value,
+            'channel' => $data['payout_channel'],
+            'guarantee_applies' => $method->guaranteeApplies(),
+        ]);
 
         return redirect()->route('deals.payout', $deal)->with('status', "Payout method set to {$method->label()}.");
     }

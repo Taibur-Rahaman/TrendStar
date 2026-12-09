@@ -12,7 +12,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class EscrowHold extends Model
 {
-    protected $guarded = ['id'];
+    /** L2: explicit allow-list (see Deal::$fillable for the reasoning). */
+    protected $fillable = [
+        'deal_id',
+        'deal_milestone_id',
+        'amount_minor',
+        'currency',
+        'status',
+        'approved_at',
+        'hold_release_at',
+    ];
 
     protected function casts(): array
     {

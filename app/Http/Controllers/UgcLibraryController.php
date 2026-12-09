@@ -94,15 +94,15 @@ class UgcLibraryController extends Controller
         ]);
     }
 
-    /** Download only for the buying brand. */
+    /** Download only for the buying brand, streamed from the private disk. */
     public function download(UgcLicense $license): StreamedResponse
     {
         abort_unless((int) $license->brand_user_id === (int) request()->user()->id, 403);
 
         $path = $license->listing->video_path;
 
-        abort_unless(Storage::disk('public')->exists($path), 404);
+        abort_unless(Storage::disk('local')->exists($path), 404);
 
-        return Storage::disk('public')->download($path);
+        return Storage::disk('local')->download($path);
     }
 }

@@ -5,6 +5,7 @@ namespace App\Domain\Clipping;
 use App\Domain\Deals\DealTimeline;
 use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
+use App\Domain\Payments\GatewayStub;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Domain\Verification\PayoutIdentityCheck;
 use App\Models\Campaign;
@@ -12,7 +13,9 @@ use App\Models\CampaignApplication;
 use App\Models\ClippingDeal;
 use App\Models\ClippingViewSnapshot;
 use App\Models\Deal;
+use App\Models\EscrowHold;
 use App\Models\User;
+use App\Models\WalletLedgerEntry;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -129,7 +132,13 @@ final class ClippingDealService
         });
     }
 
-    /** Escrow funding. No gateway charge here — the gateway lane charges at fund. */
+    /**
+     * Escrow funding. M3: funding must actually move money — charge the
+     * gateway stub, hold the budget in escrow, and write the ledger entry,
+     * exactly like EscrowService::fund(). Previously this only flipped
+     * the status, so finalize() promised payouts with no deposited money
+     * behind them (any payout would have come out of the platform's pocket).
+     */
     public function fund(Deal $deal): Deal
     {
         if ($deal->status !== 'awaiting_escrow') {
@@ -143,9 +152,14 @@ final class ClippingDealService
             );
         }
 
-        $deal->forceFill(['status' => 'funded', 'funded_at' => now()])->save();
+        $payment = GatewayStub::charge($deal, 'sslcommerz');
+        $deal->forceFill(['gateway_fee_minor' => $payment->fee_minor, 'status' => 'funded', 'funded_at' => now()])->save();
 
-        return $deal;
+        EscrowHold::create(['deal_id' => $deal->id, 'amount_minor' => (int) $deal->amount_minor, 'status' => 'held']);
+
+        WalletLedgerEntry::record($deal->brand, 'escrow_funded', -((int) $deal->amount_minor + $payment->fee_minor), $deal, $payment->reference);
+
+        return $deal->fresh();
     }
 
     /** Creator posts on their own page and submits the link: the 30-day window starts. */

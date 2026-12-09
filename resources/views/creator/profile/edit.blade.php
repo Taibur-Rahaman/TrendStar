@@ -255,7 +255,7 @@
                     <div class="thumb th tone-{{ $profile->category }}">@if ($item->thumbnail_path)<img src="{{ \App\Support\WebpImage::url($item->thumbnail_path) }}" alt="{{ $item->title }} thumbnail">@endif</div>
                     <div class="f1"><div class="b">{{ $item->title }}</div>
                         <a class="xs" style="color:var(--or-d)" href="{{ $item->media_url }}" target="_blank" rel="noopener noreferrer nofollow">{{ \Illuminate\Support\Str::limit($item->media_url, 60) }}</a>
-                        <div class="xs mute">{{ \App\Support\ProfileOptions::PLATFORMS[$item->platform] ?? '' }}@if ($item->views_at_upload) · {{ \App\Support\Money::compact((int) $item->views_at_upload) }} views @endif</div></div>
+                        <div class="xs mute">{{ \App\Support\ProfileOptions::PLATFORMS[$item->platform] ?? '' }}@if ($item->views_at_upload) · {{ \App\Support\Money::compact((int) $item->views_at_upload) }} views (self-reported) @endif</div></div>
                     <form method="post" action="{{ route('creator.profile.portfolio.destroy', $item->id) }}">@csrf @method('DELETE')<button class="btn gh sm" type="submit" aria-label="Remove {{ $item->title }}"><x-icon name="trash-2" :size="14" />Remove</button></form>
                 </div>
             @empty

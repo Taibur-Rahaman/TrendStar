@@ -18,7 +18,7 @@ use InvalidArgumentException;
  */
 final class LiveAffiliateService
 {
-    public function recordSale(LiveSession $session, int $saleAmountMinor): LiveAffiliateSale
+    public function recordSale(LiveSession $session, int $saleAmountMinor, ?string $orderReference = null): LiveAffiliateSale
     {
         if ($saleAmountMinor <= 0) {
             throw new InvalidArgumentException('Sale amount must be positive.');
@@ -36,6 +36,7 @@ final class LiveAffiliateService
             'live_session_id' => $session->id,
             'creator_user_id' => $session->creator_user_id,
             'sale_amount_minor' => $saleAmountMinor,
+            'order_reference' => $orderReference,
             'rate_percent' => $rate,
             'commission_minor' => $commission,
             'platform_cut_minor' => $cut,

@@ -36,6 +36,11 @@ class DealChatController extends Controller
     {
         $this->authorize('view', $conversation);
 
+        // L1: the reported message must belong to this conversation — a
+        // party to conversation A could otherwise flag a message from
+        // conversation B and pollute its moderation state.
+        abort_unless((int) $message->conversation_id === (int) $conversation->id, 404);
+
         Report::create([
             'deal_id' => $conversation->deal_id,
             'message_id' => $message->id,

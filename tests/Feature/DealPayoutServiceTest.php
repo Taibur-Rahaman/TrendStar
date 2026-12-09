@@ -86,6 +86,11 @@ class DealPayoutServiceTest extends TestCase
         $service = new DealPayoutService;
         $deal = $service->selectMethod($this->deal($brand, $creator), PayoutMethod::P2p, 'wise', ['account_reference' => 'WISE-1']);
 
+        // Security fix H2: receipt confirmation needs a closable state —
+        // a fresh deal has done no work yet, so the fixture moves it to
+        // in_hold (work progressed, no escrow hold, no payouts) first.
+        $deal->forceFill(['status' => 'in_hold'])->save();
+
         $closed = $service->confirmReceipt($deal, $creator);
 
         $this->assertSame('paid_out', $closed->status);
