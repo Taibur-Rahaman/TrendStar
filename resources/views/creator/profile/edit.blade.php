@@ -19,10 +19,42 @@
     </div>
 
     @if ($profile)
-        <div class="ro-stats" style="margin-bottom:16px">
-            <div><div class="lbl row gap6"><x-icon name="star" :size="14" />Star rating</div><div class="v">{{ $rating > 0 ? number_format($rating, 1) : 'No reviews yet' }}</div></div>
-            <div><div class="lbl">Completed deals</div><div class="v">{{ number_format($completed) }}</div></div>
-            <div><div class="lbl">TrendScore</div><div class="v">{{ (int) $profile->trend_score }}<span class="mute" style="font-size:13px;font-weight:500">/100</span></div></div>
+        {{-- Dashboard UI redesign: two-column summary (identity | rating).
+             No empty stars: a new creator gets a soft "New creator — no
+             reviews yet" pill instead of "No reviews yet" text. --}}
+        <div class="prof-grid">
+            <section class="glass panel">
+                <div class="sec-title"><h3>Your profile</h3><a class="btn gh sm" href="{{ route('creators.show', $profile) }}"><x-icon name="eye" :size="14" />View public profile</a></div>
+                <div class="row gap12" style="margin-top:12px;align-items:center">
+                    <div class="photo-lg" style="width:56px;height:56px">
+                        @if ($profile->photo_path)
+                            <img src="{{ \App\Support\WebpImage::url($profile->photo_path) }}" alt="Your profile photo">
+                        @else
+                            <x-avatar :initials="$profile->initials()" :seed="$profile->id" size="lg" style="width:56px;height:56px;font-size:18px" />
+                        @endif
+                    </div>
+                    <div class="f1">
+                        <div class="b" style="font-size:16px">{{ $profile->display_name }}</div>
+                        @if ($profile->nickname)<div class="xs mute">Also known as {{ $profile->nickname }}</div>@endif
+                        <div class="xs mute" style="margin-top:2px">{{ collect($profile->niches ?? [$profile->category])->map(fn ($n) => $categories[$n] ?? $n)->implode(' · ') }}@if ($profile->city) · {{ $profile->city }}@endif</div>
+                    </div>
+                    @if ($profile->available_for_work)<span class="pill ok"><span class="d"></span>Available</span>@else<span class="pill gr">Not taking work</span>@endif
+                </div>
+            </section>
+            <section class="glass panel">
+                <div class="sec-title"><h3>Rating &amp; reviews</h3></div>
+                @if ($rating > 0)
+                    <div style="margin-top:10px"><span class="rating-star"><x-icon name="star" :size="18" /></span> <span style="font-size:26px;font-weight:630;letter-spacing:-.02em">{{ number_format($rating, 1) }}</span></div>
+                    <p class="xs mute" style="margin-top:6px">Average rating from completed deals.</p>
+                @else
+                    <div style="margin-top:10px"><span class="rating-pill"><span class="dot"></span>New creator — no reviews yet</span></div>
+                    <p class="xs mute" style="margin-top:8px">Reviews appear here after your first completed deals.</p>
+                @endif
+                <div class="prof-stats">
+                    <div><div class="lbl">Completed deals</div><div class="v num">{{ number_format($completed) }}</div></div>
+                    <div><div class="lbl">TrendScore</div><div class="v num">{{ (int) $profile->trend_score }}<span class="mute" style="font-size:13px;font-weight:500">/100</span></div></div>
+                </div>
+            </section>
         </div>
     @endif
 

@@ -66,6 +66,21 @@ class MobileLayoutTest extends TestCase
             ->assertDontSee('grid-template-columns:repeat(4,1fr)', false);
     }
 
+    public function test_open_drawer_hides_the_header_menu_button(): void
+    {
+        $css = file_get_contents(public_path('css/trendstar.css'));
+
+        // The hide rule must live inside the phone breakpoint, next to the
+        // other .nav-open drawer rules, so desktop is unchanged.
+        $phone = substr($css, strpos($css, '@media (max-width:720px){'));
+        $this->assertStringContainsString('.nav-open .menu-btn{visibility:hidden}', $phone);
+
+        // The drawer itself still opens, and the button stays in the DOM
+        // (hidden by visibility, not removed) with its close paths intact.
+        $this->assertStringContainsString('.nav-open .side{transform:none;visibility:visible}', $phone);
+        $this->assertStringContainsString('.menu-btn,.side-head,.nav-scrim{display:none}', $css);
+    }
+
     public function test_phone_only_rules_stay_inside_the_phone_breakpoint(): void
     {
         $css = file_get_contents(public_path('css/trendstar.css'));
@@ -77,5 +92,32 @@ class MobileLayoutTest extends TestCase
         $this->assertStringContainsString('.menu-btn,.side-head,.nav-scrim{display:none}', $css);
         $this->assertMatchesRegularExpression('/@media \(max-width:720px\)\{\n  \.top \.tx\.keep\{display:inline-flex\}/', $css);
         $this->assertStringContainsString('.ro-stats{grid-template-columns:1fr 1fr!important}', $css);
+    }
+
+    public function test_desktop_sidebar_is_an_icon_rail_that_expands_on_hover(): void
+    {
+        $css = file_get_contents(public_path('css/trendstar.css'));
+
+        // The rail rules live in their own desktop-only breakpoint, so the
+        // phone drawer is untouched by them.
+        $desktop = substr($css, strpos($css, '@media (min-width:721px){'));
+        $this->assertStringContainsString('.side{width:64px', $desktop);
+        $this->assertStringContainsString('.side:hover,.side:focus-within{width:248px', $desktop);
+        // Labels, group headings, profile card, menu search and favourite
+        // stars stay hidden until the rail expands (hover or keyboard).
+        $this->assertStringContainsString('.side .nav-lbl,.side .cap,.side .side-profile,.side .nav-search-wrap,.side .fav-star{display:none}', $desktop);
+        $this->assertStringContainsString('.side:hover .fav-star,.side:focus-within .fav-star{display:grid}', $desktop);
+    }
+
+    public function test_phone_drawer_rules_still_hold_and_top_bar_extras_hide_on_phones(): void
+    {
+        $css = file_get_contents(public_path('css/trendstar.css'));
+
+        $phone = substr($css, strpos($css, '@media (max-width:720px){'));
+        $this->assertStringContainsString('.side{display:flex;position:fixed', $phone);
+        $this->assertStringContainsString('.menu-btn{display:grid}', $phone);
+        $this->assertStringContainsString('.top .bal-card,.top .lang-pill{display:none}', $phone);
+        $this->assertStringContainsString('.dash-grid{grid-template-columns:1fr}', $phone);
+        $this->assertStringContainsString('.prof-grid{grid-template-columns:1fr}', $phone);
     }
 }

@@ -90,6 +90,47 @@ class User extends Authenticatable
         return $this->hasMany(CampaignApplication::class);
     }
 
+    /**
+     * Dashboard UI redesign: the user's wallet totals, from the same
+     * Payout / EscrowHold records the wallet page shows. No top-up flow
+     * exists, so there is no "available cash" beyond these figures.
+     *
+     * @return array{ready:int,in_hold:int,escrow_held:int}
+     */
+    public function walletBalanceSummary(): array
+    {
+        return [
+            'ready' => (int) Payout::where('user_id', $this->id)->whereIn('status', ['ready', 'processing'])->sum('amount_minor'),
+            'in_hold' => (int) Payout::where('user_id', $this->id)->where('status', 'held')->sum('amount_minor'),
+            'escrow_held' => (int) EscrowHold::whereHas('deal', fn ($q) => $q->where('brand_user_id', $this->id))
+                ->whereIn('status', ['held', 'in_payout_hold', 'disputed'])->sum('amount_minor'),
+        ];
+    }
+
+    public function navFavourites(): HasMany
+    {
+        return $this->hasMany(UserNavFavourite::class);
+    }
+
+    /**
+     * Dashboard UI redesign: the nav keys shown as favourite chips under
+     * the top bar. Saved rows win; a user who never saved any gets the
+     * defaults for their current mode. Usage is not tracked, so removing
+     * every saved favourite falls back to the defaults.
+     */
+    public function favouriteNavKeys(): array
+    {
+        $saved = $this->navFavourites()->pluck('nav_key')->all();
+
+        if ($saved !== []) {
+            return array_values(array_intersect(UserNavFavourite::KEYS, $saved));
+        }
+
+        return ($this->active_mode ?? Mode::Creator) === Mode::Brand
+            ? UserNavFavourite::DEFAULTS_BRAND
+            : UserNavFavourite::DEFAULTS_CREATOR;
+    }
+
     public function socialAccounts(): HasMany
     {
         return $this->hasMany(SocialAccount::class);

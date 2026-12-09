@@ -21,6 +21,11 @@ class SocialAccountFlowTest extends TestCase
 
     private function assertNoBengaliOrEmoji(string $content): void
     {
+        // Dashboard UI redesign (owner, 2026-12-09): the top-bar language
+        // pill is the one sanctioned place for Bengali script — it reads
+        // "EN / বাংলা" and links to Settings > Language. Strip it before
+        // asserting the rest of the page is English-only.
+        $content = preg_replace('/<a class="lang-pill".*?<\/a>/s', '', $content) ?? $content;
         $this->assertDoesNotMatchRegularExpression('/[\x{0980}-\x{09FF}]/u', $content, 'Page contains Bengali text.');
         $this->assertDoesNotMatchRegularExpression('/[\x{1F300}-\x{1FAFF}\x{2600}-\x{27BF}]/u', $content, 'Page contains emoji.');
         $this->assertStringNotContainsString('৳', $content);

@@ -12,6 +12,52 @@
         @endif
     </div>
 
+    {{-- Dashboard UI redesign: "Right now" status rows + quick actions. --}}
+    <div class="dash-grid">
+        <section class="glass panel dash-card">
+            <div class="sec-title"><h3>Right now</h3><span class="xs mute">Live numbers, updated when you load the page</span></div>
+            <div class="rn-list">
+                @foreach ($rightNow as $row)
+                    <a class="rn-row" href="{{ $row['href'] }}">
+                        <span class="rn-ic {{ $row['tint'] }}"><x-icon :name="$row['icon']" :size="20" /></span>
+                        <span class="f1"><span class="b" style="display:block">{{ $row['label'] }}</span><span class="xs mute">{{ $row['sub'] }}</span></span>
+                        <span class="v num">{{ $row['value'] }}</span>
+                        <x-icon name="chevron-right" :size="16" class="chev" />
+                    </a>
+                @endforeach
+            </div>
+        </section>
+        <section class="glass panel dash-card">
+            <div class="sec-title"><h3>Quick actions</h3></div>
+            <div class="qa-grid">
+                @if ($isBrand)
+                    <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span>Post campaign</a>
+                    <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span>Find creators</a>
+                @else
+                    <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span>Find campaigns</a>
+                    <a class="qa-tile" href="{{ route('creator.profile.edit') }}"><span class="rn-ic blue"><x-icon name="user" :size="18" /></span>My profile</a>
+                @endif
+                <a class="qa-tile" href="{{ route('messages.index') }}"><span class="rn-ic green"><x-icon name="message-square" :size="18" /></span>Messages</a>
+                <a class="qa-tile" href="{{ route('wallet.index') }}"><span class="rn-ic amber"><x-icon name="wallet" :size="18" /></span>Wallet</a>
+                <a class="qa-tile" href="{{ route('invite.index') }}"><span class="rn-ic orange"><x-icon name="gift" :size="18" /></span>Invite &amp; Earn</a>
+                <a class="qa-tile" href="{{ route('home') }}"><span class="rn-ic blue"><x-icon name="eye" :size="18" /></span>Marketplace</a>
+            </div>
+        </section>
+    </div>
+
+    {{-- Dashboard UI redesign: wallet card. No top-up flow exists in the
+         app, so there is no "Add fund" button — the balance links to the
+         wallet page, where the same totals are broken down. --}}
+    <section class="glass panel dash-card" style="margin-bottom:16px">
+        <div class="sec-title"><h3>Wallet</h3><a class="btn gh sm" href="{{ route('wallet.index') }}">View wallet</a></div>
+        <div class="wallet-strip">
+            <div class="ws"><div class="lbl">Ready to pay out</div><div class="v num">{{ \App\Support\Money::format($walletTotals['ready']) }}</div></div>
+            <div class="ws"><div class="lbl">In {{ config('trendstar.payout_hold_days') }}-day hold</div><div class="v num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</div></div>
+            <div class="ws"><div class="lbl">Paid out</div><div class="v num">{{ \App\Support\Money::format($walletTotals['paid']) }}</div></div>
+            <div class="ws"><div class="lbl">Held in escrow (as brand)</div><div class="v num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</div></div>
+        </div>
+    </section>
+
     {{-- Brief 6: profile card --}}
     <div class="glass panel row gap16" id="profile-card" style="margin-bottom:16px;flex-wrap:wrap">
         @if ($isBrand)
@@ -56,7 +102,7 @@
         <a class="btn gh" href="{{ route('invite.index') }}"><x-icon name="arrow-right" :size="16" />Open Invite & Earn</a>
     </div>
 
-    <div class="glass panel" style="margin-top:16px">
+    <div class="glass panel" id="my-deals" style="margin-top:16px">
         <h3>Your deals</h3>
         @forelse ($myDeals as $deal)
             <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px">
@@ -68,7 +114,7 @@
         @endforelse
     </div>
 
-    <div class="glass panel" style="margin-top:16px">
+    <div class="glass panel" id="{{ $isBrand ? 'my-campaigns' : 'my-applications' }}" style="margin-top:16px">
         @if ($isBrand)
             <h3>Your campaigns</h3>
             @forelse ($myCampaigns as $c)

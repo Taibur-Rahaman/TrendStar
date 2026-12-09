@@ -10,50 +10,65 @@
 @endphp
 <x-guest-topbar />
 <div class="wrap" style="padding-top:28px;padding-bottom:56px">
-    <section class="glass panel" style="padding:28px">
-        <div class="row gap16" style="align-items:flex-start;flex-wrap:wrap">
-            <div class="photo-lg">
-                @if ($profile->photo_path)
-                    <img src="{{ \App\Support\WebpImage::url($profile->photo_path) }}" alt="{{ $profile->display_name }}">
-                @else
-                    <x-avatar :initials="$profile->initials()" :seed="$profile->id" size="lg" style="width:96px;height:96px;font-size:28px" />
+    {{-- Dashboard UI redesign: two-column profile (identity | rating),
+         balanced spacing per the reference mockup. No empty stars: a new
+         creator gets a soft "New" pill instead of a star row with no value. --}}
+    <div class="prof-grid">
+        <section class="glass panel" style="padding:28px">
+            <div class="row gap16" style="align-items:flex-start;flex-wrap:wrap">
+                <div class="photo-lg">
+                    @if ($profile->photo_path)
+                        <img src="{{ \App\Support\WebpImage::url($profile->photo_path) }}" alt="{{ $profile->display_name }}">
+                    @else
+                        <x-avatar :initials="$profile->initials()" :seed="$profile->id" size="lg" style="width:96px;height:96px;font-size:28px" />
+                    @endif
+                </div>
+                <div class="f1">
+                    <div class="row gap8" style="flex-wrap:wrap">
+                        <h1 style="font-size:28px">{{ $profile->display_name }}</h1>
+                        @if ($profile->isVerified())<span class="pill blue"><x-icon name="badge-check" :size="14" />{{ $profile->verification === 'connected' ? 'Connected' : 'Verified by bio code' }}</span>@endif
+                        @if ($available)<span class="pill ok"><span class="d"></span>Available for work</span>@else<span class="pill gr">Not taking work right now</span>@endif
+                    </div>
+                    @if ($profile->nickname)<div class="mute" style="margin-top:2px">Also known as {{ $profile->nickname }}</div>@endif
+                    <div class="sm mute" style="margin-top:6px">{{ collect($profile->niches ?? [$profile->category])->map(fn ($n) => $categories[$n] ?? $n)->implode(' · ') }}@if ($profile->city) · {{ $profile->city }}@endif</div>
+                    @if ($profile->bio)<p style="margin-top:12px;max-width:640px;line-height:1.6;color:var(--ink2)">{{ $profile->bio }}</p>@endif
+                    <div class="row gap8" style="margin-top:14px;flex-wrap:wrap">
+                        @foreach ($profile->social_handles ?? [] as $platform => $handle)
+                            <span class="pill gr" style="height:28px"><x-icon :name="$platform" :size="14" />{{ $handle }}</span>
+                        @endforeach
+                        @foreach ($profile->languages ?? [] as $lang)
+                            <span class="pill gr" style="height:28px">{{ \App\Support\ProfileOptions::LANGUAGES[$lang] ?? ucfirst($lang) }}</span>
+                        @endforeach
+                    </div>
+                </div>
+                @if ($isOwner)
+                    <a class="btn gh" href="{{ route('creator.profile.edit') }}"><x-icon name="pencil" :size="16" />Edit profile</a>
                 @endif
             </div>
-            <div class="f1">
-                <div class="row gap8" style="flex-wrap:wrap">
-                    <h1 style="font-size:28px">{{ $profile->display_name }}</h1>
-                    @if ($profile->isVerified())<span class="pill blue"><x-icon name="badge-check" :size="14" />{{ $profile->verification === 'connected' ? 'Connected' : 'Verified by bio code' }}</span>@endif
-                    @if ($available)<span class="pill ok"><span class="d"></span>Available for work</span>@else<span class="pill gr">Not taking work right now</span>@endif
-                </div>
-                @if ($profile->nickname)<div class="mute" style="margin-top:2px">Also known as {{ $profile->nickname }}</div>@endif
-                <div class="sm mute" style="margin-top:6px">{{ collect($profile->niches ?? [$profile->category])->map(fn ($n) => $categories[$n] ?? $n)->implode(' · ') }}@if ($profile->city) · {{ $profile->city }}@endif</div>
-                @if ($profile->bio)<p style="margin-top:12px;max-width:640px;line-height:1.6;color:var(--ink2)">{{ $profile->bio }}</p>@endif
-                <div class="row gap8" style="margin-top:14px;flex-wrap:wrap">
-                    @foreach ($profile->social_handles ?? [] as $platform => $handle)
-                        <span class="pill gr" style="height:28px"><x-icon :name="$platform" :size="14" />{{ $handle }}</span>
-                    @endforeach
-                    @foreach ($profile->languages ?? [] as $lang)
-                        <span class="pill gr" style="height:28px">{{ \App\Support\ProfileOptions::LANGUAGES[$lang] ?? ucfirst($lang) }}</span>
-                    @endforeach
-                </div>
-            </div>
-            @if ($isOwner)
-                <a class="btn gh" href="{{ route('creator.profile.edit') }}"><x-icon name="pencil" :size="16" />Edit profile</a>
-            @endif
-        </div>
-
-        <div class="ro-stats" style="grid-template-columns:repeat(6,1fr);margin-top:22px">
+            <div class="prof-stats" style="grid-template-columns:repeat(3,1fr)">
                 <div><div class="lbl">Followers</div><div class="v num">{{ \App\Support\Money::compact((int) $profile->followers_count) }}</div></div>
                 <div><div class="lbl">Avg. views, last 10</div><div class="v num">{{ \App\Support\Money::compact($avgViews) }}</div></div>
                 <div><div class="lbl">Engagement</div><div class="v num">{{ rtrim(rtrim(number_format($engagement, 2), '0'), '.') }}%</div></div>
-                <div><div class="lbl row gap4"><x-icon name="star" :size="14" />Rating</div><div class="v">{{ $rating > 0 ? number_format($rating, 1) : 'New' }}</div></div>
+            </div>
+            @if ($profile->audience_age_range || ! empty($profile->audience_locations))
+                <div class="sm mute" style="margin-top:14px"><x-icon name="users" :size="14" /> Audience: @if ($profile->audience_age_range)mostly {{ $profile->audience_age_range }}@endif @if (! empty($profile->audience_locations))in {{ implode(', ', $profile->audience_locations) }}@endif</div>
+            @endif
+        </section>
+        <section class="glass panel" style="padding:28px">
+            <div class="sec-title"><h3>Rating &amp; reviews</h3></div>
+            @if ($rating > 0)
+                <div style="margin-top:10px"><span class="rating-star"><x-icon name="star" :size="20" /></span> <span style="font-size:28px;font-weight:630;letter-spacing:-.02em">{{ number_format($rating, 1) }}</span> <span class="mute" style="font-size:15px">/ 5</span></div>
+                <p class="xs mute" style="margin-top:6px">Average rating from completed deals.</p>
+            @else
+                <div style="margin-top:10px"><span class="rating-pill"><span class="dot"></span>New</span></div>
+                <p class="xs mute" style="margin-top:8px">No reviews yet — reviews appear here after completed deals.</p>
+            @endif
+            <div class="prof-stats">
                 <div><div class="lbl">Completed deals</div><div class="v num">{{ number_format($completed) }}</div></div>
                 <div><div class="lbl">TrendScore</div><div class="v num">{{ (int) $profile->trend_score }}</div></div>
-        </div>
-        @if ($profile->audience_age_range || ! empty($profile->audience_locations))
-            <div class="sm mute" style="margin-top:14px"><x-icon name="users" :size="14" /> Audience: @if ($profile->audience_age_range)mostly {{ $profile->audience_age_range }}@endif @if (! empty($profile->audience_locations))in {{ implode(', ', $profile->audience_locations) }}@endif</div>
-        @endif
-    </section>
+            </div>
+        </section>
+    </div>
 
     @if ($profile->portfolioItems->isNotEmpty())
         <section style="margin-top:28px">

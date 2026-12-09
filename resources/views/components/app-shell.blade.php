@@ -3,40 +3,50 @@
     $user = auth()->user();
     $mode = $user->active_mode ?? \App\Enums\Mode::Creator;
     $isBrand = $mode === \App\Enums\Mode::Brand;
+    // Dashboard UI redesign: nav entries carry a stable key (for
+    // favourites) and a group heading. Labels and routes are unchanged.
     $nav = [
-        ['layout-dashboard', 'Dashboard', route('dashboard')],
-        ['compass', $isBrand ? 'Discover creators' : 'Discover', $isBrand ? route('creators.index') : route('campaigns.index')],
-        ['megaphone', 'Campaigns', route('campaigns.index')],
-        ['message-square', 'Messages', route('messages.index')],
-        ['wallet', 'Wallet', route('wallet.index')],
+        ['dashboard', 'Overview', 'layout-dashboard', 'Dashboard', route('dashboard')],
+        ['discover', 'Overview', 'compass', $isBrand ? 'Discover creators' : 'Discover', $isBrand ? route('creators.index') : route('campaigns.index')],
+        ['campaigns', 'Overview', 'megaphone', 'Campaigns', route('campaigns.index')],
+        ['messages', 'Workspace', 'message-square', 'Messages', route('messages.index')],
+        ['wallet', 'Workspace', 'wallet', 'Wallet', route('wallet.index')],
         $isBrand
-            ? ['briefcase', 'Brand profile', route('brand.profile.edit')]
-            : ['user', 'My profile', route('creator.profile.edit')],
+            ? ['profile', 'Profile', 'briefcase', 'Brand profile', route('brand.profile.edit')]
+            : ['profile', 'Profile', 'user', 'My profile', route('creator.profile.edit')],
         $isBrand
-            ? ['message-square', 'Support', route('brand.crm.index')]
-            : ['shield-check', 'Verification', route('creator.bio.index')],
+            ? ['support', 'Profile', 'message-square', 'Support', route('brand.crm.index')]
+            : ['verification', 'Profile', 'shield-check', 'Verification', route('creator.bio.index')],
         $isBrand
-            ? ['shield', 'Disputes', route('brand.disputes.index')]
-            : ['message-square', 'Support', route('creator.crm.index')],
-        ['gift', 'Invite & Earn', route('invite.index')],
+            ? ['disputes', 'Profile', 'shield', 'Disputes', route('brand.disputes.index')]
+            : ['support', 'Profile', 'message-square', 'Support', route('creator.crm.index')],
+        ['invite', 'Earn', 'gift', 'Invite & Earn', route('invite.index')],
     ];
     // Brief 8c light view: joined through an invite link with no profile
     // and no deal yet, so only the invite area and profile set-up show.
     if ($user->isInviteLight()) {
         $nav = [
-            ['gift', 'Invite & Earn', route('invite.index')],
+            ['invite', 'Earn', 'gift', 'Invite & Earn', route('invite.index')],
             $isBrand
-                ? ['briefcase', 'Brand profile', route('brand.profile.edit')]
-                : ['user', 'My profile', route('creator.profile.edit')],
+                ? ['profile', 'Profile', 'briefcase', 'Brand profile', route('brand.profile.edit')]
+                : ['profile', 'Profile', 'user', 'My profile', route('creator.profile.edit')],
         ];
     }
+    // Favourites row: saved keys, in sidebar order, limited to the items
+    // in this mode's nav. Defaults come from the user model.
+    $favKeys = $user->favouriteNavKeys();
+    $favNav = array_values(array_filter($nav, fn ($item) => in_array($item[0], $favKeys, true)));
+    // Balance card: real wallet totals only (see User::walletBalanceSummary).
+    $bal = $user->walletBalanceSummary();
+    $balHeadline = $isBrand ? $bal['escrow_held'] : $bal['ready'];
+    $balHeadlineLabel = $isBrand ? 'In escrow' : 'Available';
 @endphp
 <x-layouts.base :title="$title">
     <header class="top">
         {{-- Brief 7: phone menu button (hidden on desktop by CSS) --}}
         <button type="button" class="icb menu-btn" aria-label="Open menu" aria-controls="app-nav" aria-expanded="false" data-nav-open><x-icon name="menu" /></button>
         <x-logo />
-        <form action="{{ $isBrand ? route('creators.index') : route('campaigns.index') }}" method="get" class="search" style="margin-left:72px;width:440px;flex:none" role="search">
+        <form action="{{ $isBrand ? route('creators.index') : route('campaigns.index') }}" method="get" class="search" style="margin-left:24px;max-width:360px" role="search">
             <label class="q"><x-icon name="search" :size="16" /><span class="sr">Search</span>
                 <input type="search" name="q" placeholder="{{ $isBrand ? 'Search creators' : 'Search campaigns' }}"></label>
         </form>
@@ -53,6 +63,25 @@
         @else
             <span class="pill or" style="height:24px">Creator mode</span>
         @endif
+        {{-- Dashboard UI redesign: balance card (real wallet totals) + language pill.
+             The pill links to Settings > Language, where the choice lives today;
+             it does not switch the UI language (Bangla strings do not exist yet).
+             The balance card is hidden in the invite light view: until a
+             profile exists the user has no wallet to open (InviteAreaTest). --}}
+        @unless ($user->isInviteLight())
+        <div class="bal-card" data-bal>
+            <a class="bal-main" href="{{ route('wallet.index') }}" aria-label="Wallet — {{ $balHeadlineLabel }} {{ \App\Support\Money::format($balHeadline) }}">
+                <span class="bal-ic"><x-icon name="wallet" :size="16" /></span>
+                <span class="bal-tx">
+                    <span class="bal-lbl">{{ $balHeadlineLabel }}</span>
+                    <span class="bal-amt num">{{ \App\Support\Money::format($balHeadline) }}</span>
+                    <span class="bal-mask num" aria-hidden="true">••••••</span>
+                </span>
+            </a>
+            <button type="button" class="bal-eye" data-bal-eye aria-label="Show or hide balance" aria-pressed="false"><span class="ic-eye"><x-icon name="eye" :size="15" /></span><span class="ic-eye-off"><x-icon name="eye-off" :size="15" /></span></button>
+        </div>
+        @endunless
+        <a class="lang-pill" href="{{ route('settings.index') }}#language" title="Language settings — TrendStar is in English for now"><span class="on">EN</span><span class="lang-sep">/</span><span>বাংলা</span></a>
         @php $unread = $user->unreadNotifications()->count(); @endphp
         <a class="icb" href="{{ route('messages.index') }}" aria-label="Messages"><x-icon name="message-square" /></a>
         <a class="icb" href="{{ route('settings.index') }}#notifications" aria-label="Notifications{{ $unread ? ' ('.$unread.' unread)' : '' }}"><x-icon name="bell" />@if ($unread)<span class="dot"></span>@endif</a>
@@ -62,16 +91,45 @@
         <nav class="side" id="app-nav" aria-label="Main">
             {{-- Brief 7: drawer header, shown only when the sidebar is a phone drawer --}}
             <div class="side-head"><x-logo /><button type="button" class="icb" aria-label="Close menu" data-nav-close><x-icon name="x" /></button></div>
-            @foreach ($nav as [$icon, $label, $href])
-                <a class="nav {{ $label === $active ? 'on' : '' }}" href="{{ $href }}"><x-icon :name="$icon" />{{ $label }}</a>
+            {{-- Dashboard UI redesign: profile card + menu search, shown when
+                 the rail is expanded (or the phone drawer is open). --}}
+            <div class="side-profile">
+                <x-avatar :initials="$user->initials()" :seed="$user->id" />
+                <span class="side-profile-tx"><span class="b">{{ $user->name }}</span><span class="xs mute">{{ $isBrand ? 'Brand' : 'Creator' }} mode</span></span>
+            </div>
+            <div class="nav-search-wrap">
+                <x-icon name="search" :size="15" />
+                <input type="search" class="nav-search" placeholder="Search the menu…" aria-label="Search the menu" data-nav-search>
+            </div>
+            @php $group = null; @endphp
+            @foreach ($nav as [$key, $grp, $icon, $label, $href])
+                @if ($grp !== $group)
+                    @php $group = $grp; @endphp
+                    <div class="cap nav-cap">{{ $grp }}</div>
+                @endif
+                <div class="nav-row" data-nav-label="{{ strtolower($label) }}">
+                    <a class="nav {{ $label === $active ? 'on' : '' }}" href="{{ $href }}"><x-icon :name="$icon" /><span class="nav-lbl">{{ $label }}</span></a>
+                    <form method="post" action="{{ route('nav-favourites.toggle') }}" class="fav-form">@csrf
+                        <input type="hidden" name="key" value="{{ $key }}">
+                        <button type="submit" class="fav-star {{ in_array($key, $favKeys, true) ? 'on' : '' }}" aria-label="{{ in_array($key, $favKeys, true) ? 'Remove '.$label.' from favourites' : 'Add '.$label.' to favourites' }}" title="{{ in_array($key, $favKeys, true) ? 'Remove from favourites' : 'Add to favourites' }}"><x-icon name="star" :size="15" /></button>
+                    </form>
+                </div>
             @endforeach
             <div style="flex:1"></div>
-            <a class="nav" href="{{ route('home') }}"><x-icon name="eye" />View marketplace</a>
-            <a class="nav {{ $active === 'Settings' ? 'on' : '' }}" href="{{ route('settings.index') }}"><x-icon name="settings" />Settings</a>
-            <form method="post" action="{{ route('logout') }}">@csrf<button class="nav" type="submit"><x-icon name="log-out" />Log out</button></form>
+            <a class="nav" href="{{ route('home') }}"><x-icon name="eye" /><span class="nav-lbl">View marketplace</span></a>
+            <a class="nav {{ $active === 'Settings' ? 'on' : '' }}" href="{{ route('settings.index') }}"><x-icon name="settings" /><span class="nav-lbl">Settings</span></a>
+            <form method="post" action="{{ route('logout') }}">@csrf<button class="nav" type="submit"><x-icon name="log-out" /><span class="nav-lbl">Log out</span></button></form>
         </nav>
         <main class="main">
             <x-flash />
+            @if (! empty($favNav))
+                <nav class="fav-row" aria-label="Favourites">
+                    <span class="fav-cap">Favourites</span>
+                    @foreach ($favNav as [$key, $grp, $icon, $label, $href])
+                        <a class="fav-chip {{ $label === $active ? 'on' : '' }}" href="{{ $href }}"><x-icon name="star" :size="13" />{{ $label }}</a>
+                    @endforeach
+                </nav>
+            @endif
             {{ $slot }}
         </main>
     </div>
@@ -92,6 +150,37 @@
             document.querySelectorAll('[data-nav-close]').forEach((el) => el.addEventListener('click', () => set(false)));
             document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && body.classList.contains('nav-open')) set(false); });
             window.matchMedia('(min-width: 721px)').addEventListener('change', (e) => { if (e.matches && body.classList.contains('nav-open')) set(false); });
+        })();
+        // Dashboard UI redesign: balance card eye toggle (amount <-> dots).
+        // The real amount stays in the DOM; this only swaps what is shown.
+        (() => {
+            const card = document.querySelector('[data-bal]');
+            const btn = document.querySelector('[data-bal-eye]');
+            if (!card || !btn) return;
+            btn.addEventListener('click', () => {
+                const hidden = card.classList.toggle('bal-hidden');
+                btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
+            });
+        })();
+        // Dashboard UI redesign: sidebar menu search. Filters nav rows by
+        // label and hides a group heading when none of its rows match.
+        (() => {
+            const input = document.querySelector('[data-nav-search]');
+            const nav = document.getElementById('app-nav');
+            if (!input || !nav) return;
+            input.addEventListener('input', () => {
+                const q = input.value.trim().toLowerCase();
+                nav.querySelectorAll(':scope > .nav-row').forEach((row) => {
+                    row.style.display = (q === '' || (row.dataset.navLabel || '').includes(q)) ? '' : 'none';
+                });
+                let cap = null, capVisible = false;
+                const finishCap = () => { if (cap && !capVisible) cap.style.display = 'none'; };
+                nav.querySelectorAll(':scope > *').forEach((el) => {
+                    if (el.classList.contains('nav-cap')) { finishCap(); cap = el; cap.style.display = ''; capVisible = false; return; }
+                    if (el.classList.contains('nav-row') && el.style.display !== 'none') capVisible = true;
+                });
+                finishCap();
+            });
         })();
     </script>
 </x-layouts.base>

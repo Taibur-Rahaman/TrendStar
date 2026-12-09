@@ -27,6 +27,7 @@ use App\Http\Controllers\Invite\InviteController;
 use App\Http\Controllers\MessagesController;
 use App\Http\Controllers\ModeController;
 use App\Http\Controllers\MyCreatorsController;
+use App\Http\Controllers\NavFavouriteController;
 use App\Http\Controllers\RetainerController;
 use App\Http\Controllers\ReviewController;
 use App\Http\Controllers\SettingsController;
@@ -68,6 +69,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [LoginController::class, 'destroy'])->name('logout');
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::post('/mode', [ModeController::class, 'update'])->name('mode.update');
+    Route::post('/nav-favourites', [NavFavouriteController::class, 'toggle'])->name('nav-favourites.toggle');
     Route::post('/campaigns/{campaign}/apply', [CampaignApplicationController::class, 'store'])->name('campaigns.apply');
 
     // Brief 6: sidebar destinations (Messages, Wallet, Settings)
