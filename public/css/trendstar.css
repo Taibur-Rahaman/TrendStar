@@ -412,26 +412,47 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 .fav-chip svg{color:var(--mute2)}
 .fav-chip.on svg{color:var(--or)}
 
-/* Dashboard "Right now" rows + quick-action tiles + wallet strip */
-.dash-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:16px;margin-bottom:16px}
+/* Brand dashboard refine: stat cards in a row + two balanced columns
+   (main lists | wallet column). The old "Right now" rows card and the
+   full-width wallet strip are gone — the same figures, tighter layout,
+   so the main column no longer ends with a big empty gap. */
+.stat-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:16px}
+.stat-card{display:block;padding:18px 20px 16px;text-decoration:none;color:inherit}
+.stat-card .lbl{display:block;font-size:13px;font-weight:550;color:var(--mute)}
+.stat-card .v{display:block;font-size:30px;font-weight:650;letter-spacing:-.03em;margin-top:6px}
+.dash-cols{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(0,1fr);gap:16px;align-items:start}
+.dash-main,.dash-side{display:flex;flex-direction:column;gap:16px;min-width:0}
 .dash-card{padding:20px 20px 14px}
-.rn-list{margin-top:4px}
-.rn-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}
-.rn-list .rn-row:first-child{border-top:0}
 .rn-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;flex:none}
 .rn-ic.amber{background:#FEF5E6;color:#B45309}
 .rn-ic.blue{background:#EBF1FE;color:#2563EB}
 .rn-ic.green{background:#E9F8EF;color:#16A34A}
 .rn-ic.orange{background:var(--or-t);color:var(--or-d)}
-.rn-row .v{font-size:19px;font-weight:630;letter-spacing:-.02em;margin-left:auto;white-space:nowrap}
-.rn-row .chev{color:var(--mute2);flex:none}
 .qa-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
 .qa-tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 8px 13px;border-radius:14px;background:rgba(15,15,20,.035);text-align:center;font-size:12.5px;font-weight:600;color:var(--ink2)}
 .qa-tile:hover{background:rgba(15,15,20,.07)}
 .qa-tile .rn-ic{width:40px;height:40px}
-.wallet-strip{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}
-.wallet-strip .ws{flex:1;min-width:110px}
-.wallet-strip .ws .v{font-size:19px;font-weight:630;margin-top:2px}
+
+/* Setup banner (owner's reference): peach border, shown only while the
+   profile is missing. */
+.setup-banner{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 20px;margin-bottom:16px;border:1px solid #F3D3BD;background:#FFF4EC;border-radius:20px}
+
+/* Credit-card-style wallet: black card, gold chip, mode badge. The whole
+   card links to the wallet page. */
+.wallet-card{display:block;background:#101014;color:#fff;border-radius:20px;padding:20px 22px 18px;box-shadow:var(--sh);text-decoration:none}
+.wallet-card:hover{background:#17171C}
+.wc-top{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:650}
+.wc-badge{color:#F5A524;font-size:11.5px;font-weight:700;letter-spacing:.09em}
+.wc-chip{display:block;width:46px;height:32px;border-radius:7px;background:linear-gradient(135deg,#F7CE68,#E8A93B);margin:18px 0 14px}
+.wc-lbl{display:block;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+.wc-amount{display:block;font-size:32px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
+.wc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:13px;color:rgba(255,255,255,.75)}
+
+/* Wallet breakdown + platform rules rows. */
+.wc-rows{margin-top:6px}
+.wc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--line);font-size:13.5px}
+.wc-rows .wc-row:first-child{border-top:0}
+.wc-row .num{font-weight:650;white-space:nowrap}
 
 /* Two-column profile summary (edit page + public view) */
 .prof-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
@@ -456,7 +477,8 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 }
 @media (max-width:720px){
   .top .bal-card,.top .lang-pill{display:none}
-  .dash-grid{grid-template-columns:1fr}
+  .dash-cols{grid-template-columns:1fr}
+  .stat-row{grid-template-columns:1fr 1fr}
   .prof-grid{grid-template-columns:1fr}
 }
 @media (max-width:480px){

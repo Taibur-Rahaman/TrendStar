@@ -12,124 +12,167 @@
         @endif
     </div>
 
-    {{-- Dashboard UI redesign: "Right now" status rows + quick actions. --}}
-    <div class="dash-grid">
-        <section class="glass panel dash-card">
-            <div class="sec-title"><h3>Right now</h3><span class="xs mute">Live numbers, updated when you load the page</span></div>
-            <div class="rn-list">
-                @foreach ($rightNow as $row)
-                    <a class="rn-row" href="{{ $row['href'] }}">
-                        <span class="rn-ic {{ $row['tint'] }}"><x-icon :name="$row['icon']" :size="20" /></span>
-                        <span class="f1"><span class="b" style="display:block">{{ $row['label'] }}</span><span class="xs mute">{{ $row['sub'] }}</span></span>
-                        <span class="v num">{{ $row['value'] }}</span>
-                        <x-icon name="chevron-right" :size="16" class="chev" />
-                    </a>
-                @endforeach
+    {{-- Brand dashboard refine: the profile banner sits above the stats,
+         exactly like the owner's reference — only while the profile is
+         missing. Once the profile exists, the compact profile card moves
+         into the main column below instead. --}}
+    @if ($isBrand ? !$brandProfile : !$creatorProfile)
+        <div class="setup-banner">
+            <div class="f1">
+                <div class="b">{{ $isBrand ? 'Set up your brand profile' : 'Create your creator profile' }}</div>
+                <div class="xs mute">{{ $isBrand ? 'Add your company name, logo, contact and billing details before you hire.' : 'Brands can only find and hire you once your profile exists.' }}</div>
             </div>
-        </section>
-        <section class="glass panel dash-card">
-            <div class="sec-title"><h3>Quick actions</h3></div>
-            <div class="qa-grid">
+            <a class="btn or" href="{{ $isBrand ? route('brand.profile.edit') : route('creator.profile.edit') }}"><x-icon name="plus" :size="16" />{{ $isBrand ? 'Create brand profile' : 'Create profile' }}</a>
+        </div>
+    @endif
+
+    {{-- Brand dashboard refine: the four "Right now" figures as stat
+         cards in a row (same real data, same links). The tall rows card
+         is gone, so the top of the page is a compact strip instead of a
+         card with empty space under it. --}}
+    <div class="stat-row">
+        @foreach ($rightNow as $row)
+            <a class="stat-card glass" href="{{ $row['href'] }}">
+                <span class="lbl">{{ $row['label'] }}</span>
+                <span class="v num">{{ $row['value'] }}</span>
+            </a>
+        @endforeach
+    </div>
+
+    {{-- Brand dashboard refine: two balanced columns. The main column
+         holds the lists, the quick actions and (once it exists) the
+         profile card; the right column holds the credit-card wallet, the
+         wallet breakdown, the platform rules and Invite & Earn — so
+         neither column ends with a big empty gap. --}}
+    <div class="dash-cols">
+        <div class="dash-main">
+            <div class="glass panel" id="my-deals">
+                <h3>Your deals</h3>
+                @forelse ($myDeals as $deal)
+                    <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px">
+                        <a class="b" href="{{ route('deals.show', $deal) }}">{{ $deal->title }} ({{ $deal->reference }})</a>
+                        <span class="pill or">{{ ucfirst(str_replace('_', ' ', $deal->status)) }}@if ($deal->payout_release_at) · {{ $deal->holdDaysRemaining() }} days left @endif</span>
+                    </div>
+                @empty
+                    <div class="empty" style="margin-top:14px">No deals yet.</div>
+                @endforelse
+            </div>
+
+            <div class="glass panel" id="{{ $isBrand ? 'my-campaigns' : 'my-applications' }}">
                 @if ($isBrand)
-                    <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span>Post campaign</a>
-                    <a class="qa-tile" href="{{ route('clipping.campaigns.create') }}"><span class="rn-ic orange"><x-icon name="video" :size="18" /></span>Clipping campaign</a>
-                    <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span>Find creators</a>
+                    <h3>Your campaigns</h3>
+                    <div class="xs mute" style="margin-top:2px">Post a campaign to start hiring creators</div>
+                    @forelse ($myCampaigns as $c)
+                        <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $c) }}">{{ $c->title }}</a><span class="pill gr">{{ ucfirst($c->status) }}</span></div>
+                    @empty
+                        <div class="empty" style="margin-top:14px">No campaigns yet. <a href="{{ route('campaigns.create') }}" style="color:var(--or-d);font-weight:550">Post your first campaign</a> to start working with creators.</div>
+                    @endforelse
                 @else
-                    <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span>Find campaigns</a>
-                    <a class="qa-tile" href="{{ route('creator.profile.edit') }}"><span class="rn-ic blue"><x-icon name="user" :size="18" /></span>My profile</a>
+                    <h3>Your applications</h3>
+                    @forelse ($myApplications as $a)
+                        <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $a->campaign) }}">{{ $a->campaign->title }}</a><span class="pill or">{{ ucfirst($a->status) }}</span></div>
+                    @empty
+                        <div class="empty" style="margin-top:14px">You haven't applied to anything yet. <a href="{{ route('campaigns.index') }}" style="color:var(--or-d);font-weight:550">Browse live campaigns</a></div>
+                    @endforelse
                 @endif
-                <a class="qa-tile" href="{{ route('messages.index') }}"><span class="rn-ic green"><x-icon name="message-square" :size="18" /></span>Messages</a>
-                <a class="qa-tile" href="{{ route('wallet.index') }}"><span class="rn-ic amber"><x-icon name="wallet" :size="18" /></span>Wallet</a>
-                <a class="qa-tile" href="{{ route('invite.index') }}"><span class="rn-ic orange"><x-icon name="gift" :size="18" /></span>Invite &amp; Earn</a>
-                <a class="qa-tile" href="{{ route('home') }}"><span class="rn-ic blue"><x-icon name="eye" :size="18" /></span>Marketplace</a>
             </div>
-        </section>
-    </div>
 
-    {{-- Dashboard UI redesign: wallet card. No top-up flow exists in the
-         app, so there is no "Add fund" button — the balance links to the
-         wallet page, where the same totals are broken down. --}}
-    <section class="glass panel dash-card" style="margin-bottom:16px">
-        <div class="sec-title"><h3>Wallet</h3><a class="btn gh sm" href="{{ route('wallet.index') }}">View wallet</a></div>
-        <div class="wallet-strip">
-            <div class="ws"><div class="lbl">Ready to pay out</div><div class="v num">{{ \App\Support\Money::format($walletTotals['ready']) }}</div></div>
-            <div class="ws"><div class="lbl">In {{ config('trendstar.payout_hold_days') }}-day hold</div><div class="v num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</div></div>
-            <div class="ws"><div class="lbl">Paid out</div><div class="v num">{{ \App\Support\Money::format($walletTotals['paid']) }}</div></div>
-            <div class="ws"><div class="lbl">Held in escrow (as brand)</div><div class="v num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</div></div>
-        </div>
-    </section>
+            <section class="glass panel dash-card">
+                <div class="sec-title"><h3>Quick actions</h3></div>
+                <div class="qa-grid">
+                    @if ($isBrand)
+                        <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span>Post campaign</a>
+                        <a class="qa-tile" href="{{ route('clipping.campaigns.create') }}"><span class="rn-ic orange"><x-icon name="video" :size="18" /></span>Clipping campaign</a>
+                        <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span>Find creators</a>
+                    @else
+                        <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span>Find campaigns</a>
+                        <a class="qa-tile" href="{{ route('creator.profile.edit') }}"><span class="rn-ic blue"><x-icon name="user" :size="18" /></span>My profile</a>
+                    @endif
+                    <a class="qa-tile" href="{{ route('messages.index') }}"><span class="rn-ic green"><x-icon name="message-square" :size="18" /></span>Messages</a>
+                    <a class="qa-tile" href="{{ route('wallet.index') }}"><span class="rn-ic amber"><x-icon name="wallet" :size="18" /></span>Wallet</a>
+                    <a class="qa-tile" href="{{ route('invite.index') }}"><span class="rn-ic orange"><x-icon name="gift" :size="18" /></span>Invite &amp; Earn</a>
+                    <a class="qa-tile" href="{{ route('home') }}"><span class="rn-ic blue"><x-icon name="eye" :size="18" /></span>Marketplace</a>
+                </div>
+            </section>
 
-    {{-- Brief 6: profile card --}}
-    <div class="glass panel row gap16" id="profile-card" style="margin-bottom:16px;flex-wrap:wrap">
-        @if ($isBrand)
-            <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="briefcase" :size="18" /></div>
-            <div class="f1">
-                <div class="b">{{ $brandProfile ? $brandProfile->company_name : 'Set up your brand profile' }}</div>
-                <div class="xs mute">{{ $brandProfile ? 'Company details, logo, contact and billing.' : 'Add your company name, logo, contact and billing details before you hire.' }}</div>
-            </div>
-            <a class="btn {{ $brandProfile ? 'gh' : 'or' }}" href="{{ route('brand.profile.edit') }}"><x-icon :name="$brandProfile ? 'pencil' : 'plus'" :size="16" />{{ $brandProfile ? 'Edit brand profile' : 'Create brand profile' }}</a>
-        @else
-            <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="user" :size="18" /></div>
-            <div class="f1">
-                <div class="b">{{ $creatorProfile ? $creatorProfile->display_name : 'Create your creator profile' }}</div>
-                <div class="xs mute">{{ $creatorProfile ? 'Rate card, custom services, portfolio and availability.' : 'Brands can only find and hire you once your profile exists.' }}</div>
-            </div>
-            @if ($creatorProfile)
-                <a class="btn gh" href="{{ route('creators.show', $creatorProfile) }}"><x-icon name="eye" :size="16" />View public profile</a>
+            {{-- Brief 6: profile card — now in the main column, only once
+                 the profile exists (while it is missing the banner above
+                 carries the same call to action). --}}
+            @if ($isBrand ? $brandProfile : $creatorProfile)
+                <div class="glass panel row gap16" id="profile-card" style="flex-wrap:wrap">
+                    @if ($isBrand)
+                        <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="briefcase" :size="18" /></div>
+                        <div class="f1">
+                            <div class="b">{{ $brandProfile->company_name }}</div>
+                            <div class="xs mute">Company details, logo, contact and billing.</div>
+                        </div>
+                        <a class="btn gh" href="{{ route('brand.profile.edit') }}"><x-icon name="pencil" :size="16" />Edit brand profile</a>
+                    @else
+                        <div class="kic" style="background:var(--or-t);color:var(--or);width:40px;height:40px;border-radius:12px;display:grid;place-items:center"><x-icon name="user" :size="18" /></div>
+                        <div class="f1">
+                            <div class="b">{{ $creatorProfile->display_name }}</div>
+                            <div class="xs mute">Rate card, custom services, portfolio and availability.</div>
+                        </div>
+                        <a class="btn gh" href="{{ route('creators.show', $creatorProfile) }}"><x-icon name="eye" :size="16" />View public profile</a>
+                        <a class="btn gh" href="{{ route('creator.profile.edit') }}"><x-icon name="pencil" :size="16" />Edit profile</a>
+                    @endif
+                </div>
             @endif
-            <a class="btn {{ $creatorProfile ? 'gh' : 'or' }}" href="{{ route('creator.profile.edit') }}"><x-icon :name="$creatorProfile ? 'pencil' : 'plus'" :size="16" />{{ $creatorProfile ? 'Edit profile' : 'Create profile' }}</a>
-        @endif
-    </div>
-
-    <div class="k3">
-        @if ($isBrand)
-            <div class="glass kpi"><span class="lbl">Platform fee for brands</span><div class="v">{{ config('trendstar.brand_fee_percent') }}%</div><div class="s">You pay the creator's rate, nothing extra</div></div>
-            <div class="glass kpi"><span class="lbl">Your campaigns</span><div class="v">{{ $myCampaigns->count() }}</div><div class="s">Post a campaign to start hiring creators</div></div>
-            <div class="glass kpi"><span class="lbl">Draft review window</span><div class="v">{{ config('trendstar.draft_review_hours') }}h</div><div class="s">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h</div></div>
-        @else
-            <div class="glass kpi"><span class="lbl">Applications sent</span><div class="v">{{ $myApplications->count() }}</div><div class="s">Latest five shown below</div></div>
-            <div class="glass kpi"><span class="lbl">TrendStar fee</span><div class="v">{{ config('trendstar.creator_commission_percent') }}%</div><div class="s">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month</div></div>
-            <div class="glass kpi"><span class="lbl">Payout hold</span><div class="v">{{ config('trendstar.payout_hold_days') }} days</div><div class="s">Starts when the brand approves</div></div>
-        @endif
-    </div>
-
-    {{-- Brief 8c: the invite area, reachable from both dashboards --}}
-    <div class="glass panel row gap16" id="invite-card" style="margin-top:16px;flex-wrap:wrap">
-        <x-icon name="gift" />
-        <div style="flex:1;min-width:200px">
-            <div class="b">Invite & Earn</div>
-            <div class="xs mute">Bring a brand to TrendStar with your link and earn on its completed deals.</div>
         </div>
-        <a class="btn gh" href="{{ route('invite.index') }}"><x-icon name="arrow-right" :size="16" />Open Invite & Earn</a>
-    </div>
 
-    <div class="glass panel" id="my-deals" style="margin-top:16px">
-        <h3>Your deals</h3>
-        @forelse ($myDeals as $deal)
-            <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px">
-                <a class="b" href="{{ route('deals.show', $deal) }}">{{ $deal->title }} ({{ $deal->reference }})</a>
-                <span class="pill or">{{ ucfirst(str_replace('_', ' ', $deal->status)) }}@if ($deal->payout_release_at) · {{ $deal->holdDaysRemaining() }} days left @endif</span>
+        <div class="dash-side">
+            {{-- Credit-card-style wallet, kept prominent per the owner:
+                 black card, mode badge, available balance, escrow. Real
+                 wallet totals only; the whole card links to the wallet. --}}
+            <a class="wallet-card" href="{{ route('wallet.index') }}">
+                <span class="wc-top"><span>TrendStar Wallet</span><span class="wc-badge">{{ $isBrand ? 'BRAND' : 'CREATOR' }}</span></span>
+                <span class="wc-chip" aria-hidden="true"></span>
+                <span class="wc-lbl">Available balance</span>
+                <span class="wc-amount num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span>
+                <span class="wc-foot"><span>{{ $user->name }}</span><span>Escrow {{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></span>
+            </a>
+
+            {{-- Dashboard UI redesign: wallet breakdown. No top-up flow
+                 exists in the app, so there is no "Add fund" button — the
+                 balance links to the wallet page, where the same totals
+                 are broken down. --}}
+            <section class="glass panel dash-card">
+                <div class="sec-title"><h3>Wallet</h3><a class="btn gh sm" href="{{ route('wallet.index') }}">View wallet</a></div>
+                <div class="wc-rows">
+                    <div class="wc-row"><span>Ready to pay out</span><span class="num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span></div>
+                    <div class="wc-row"><span>In {{ config('trendstar.payout_hold_days') }}-day hold</span><span class="num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</span></div>
+                    <div class="wc-row"><span>Paid out</span><span class="num">{{ \App\Support\Money::format($walletTotals['paid']) }}</span></div>
+                    <div class="wc-row"><span>Held in escrow</span><span class="num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></div>
+                </div>
+            </section>
+
+            {{-- The old KPI row, folded into the right column: the same
+                 platform figures, no duplication with the stat cards. --}}
+            <section class="glass panel dash-card">
+                @if ($isBrand)
+                    <div class="wc-rows">
+                        <div class="wc-row"><span>Platform fee for brands</span><span class="num">{{ config('trendstar.brand_fee_percent') }}%</span></div>
+                        <div class="wc-row"><span>Draft review window</span><span class="num">{{ config('trendstar.draft_review_hours') }}h</span></div>
+                    </div>
+                    <div class="xs mute" style="margin-top:10px">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h.</div>
+                @else
+                    <div class="wc-rows">
+                        <div class="wc-row"><span>TrendStar fee</span><span class="num">{{ config('trendstar.creator_commission_percent') }}%</span></div>
+                        <div class="wc-row"><span>Payout hold</span><span class="num">{{ config('trendstar.payout_hold_days') }} days</span></div>
+                    </div>
+                    <div class="xs mute" style="margin-top:10px">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month.</div>
+                @endif
+            </section>
+
+            {{-- Brief 8c: the invite area, reachable from both dashboards --}}
+            <div class="glass panel row gap16" id="invite-card" style="flex-wrap:wrap">
+                <x-icon name="gift" />
+                <div style="flex:1;min-width:200px">
+                    <div class="b">Invite &amp; Earn</div>
+                    <div class="xs mute">Bring a brand to TrendStar with your link and earn on its completed deals.</div>
+                </div>
+                <a class="btn gh" href="{{ route('invite.index') }}"><x-icon name="arrow-right" :size="16" />Open Invite &amp; Earn</a>
             </div>
-        @empty
-            <div class="empty" style="margin-top:14px">No deals yet.</div>
-        @endforelse
-    </div>
-
-    <div class="glass panel" id="{{ $isBrand ? 'my-campaigns' : 'my-applications' }}" style="margin-top:16px">
-        @if ($isBrand)
-            <h3>Your campaigns</h3>
-            @forelse ($myCampaigns as $c)
-                <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $c) }}">{{ $c->title }}</a><span class="pill gr">{{ ucfirst($c->status) }}</span></div>
-            @empty
-                <div class="empty" style="margin-top:14px">No campaigns yet. <a href="{{ route('campaigns.create') }}" style="color:var(--or-d);font-weight:550">Post your first campaign</a> to start working with creators.</div>
-            @endforelse
-        @else
-            <h3>Your applications</h3>
-            @forelse ($myApplications as $a)
-                <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px"><a class="b" href="{{ route('campaigns.show', $a->campaign) }}">{{ $a->campaign->title }}</a><span class="pill or">{{ ucfirst($a->status) }}</span></div>
-            @empty
-                <div class="empty" style="margin-top:14px">You haven't applied to anything yet. <a href="{{ route('campaigns.index') }}" style="color:var(--or-d);font-weight:550">Browse live campaigns</a></div>
-            @endforelse
-        @endif
+        </div>
     </div>
 </x-app-shell>

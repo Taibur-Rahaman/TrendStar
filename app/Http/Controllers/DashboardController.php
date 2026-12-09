@@ -15,9 +15,9 @@ use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 /**
- * Dashboard (SteadFast-inspired redesign): greeting, "Right now" status
- * rows, quick-action tiles and a wallet card, all from real data. The
- * "Right now" rows count live records only — no invented numbers.
+ * Dashboard (SteadFast-inspired redesign): greeting, stat cards,
+ * quick-action tiles and a wallet card, all from real data. The stat
+ * figures count live records only — no invented numbers.
  */
 class DashboardController extends Controller
 {
@@ -44,7 +44,7 @@ class DashboardController extends Controller
             'myDeals' => $user->dealsAsBrand()->orWhere('creator_user_id', $user->id)
                 ->latest()->take(5)->get(),
             // Dashboard UI redesign: real wallet totals (same queries as
-            // WalletController) and the "Right now" status rows.
+            // WalletController) and the stat-card figures.
             'walletTotals' => $this->walletTotals($user->id),
             'rightNow' => $isBrand ? $this->brandRightNow($user->id) : $this->creatorRightNow($user->id),
         ]);
@@ -61,9 +61,10 @@ class DashboardController extends Controller
     }
 
     /**
-     * Creator "Right now": applications awaiting a brand reply, deals in
+     * Creator stat cards: applications awaiting a brand reply, deals in
      * progress, drafts still to send, and money sitting in the payout hold.
-     * Each row is [icon, tint, label, sub, value, href].
+     * Each entry is [icon, tint, label, sub, value, href]; the blade
+     * renders the label + value as a stat card.
      */
     private function creatorRightNow(int $userId): array
     {
@@ -104,8 +105,10 @@ class DashboardController extends Controller
     }
 
     /**
-     * Brand "Right now": live campaigns, applications to review, deals
-     * waiting on a creator draft, and money held in escrow.
+     * Brand stat cards: live campaigns, applications to review, deals
+     * waiting on a creator draft, and money held in escrow. Each entry is
+     * [icon, tint, label, sub, value, href]; the blade renders the label
+     * + value as a stat card.
      */
     private function brandRightNow(int $userId): array
     {

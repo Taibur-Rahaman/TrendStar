@@ -12,7 +12,7 @@ use Tests\TestCase;
 
 /**
  * Dashboard UI redesign (SteadFast-inspired): icon rail, balance card,
- * language pill, favourites, "Right now" rows, quick actions, wallet
+ * language pill, favourites, stat cards, quick actions, wallet
  * card, and the two-column profile pages with the soft "New" rating pill.
  * All figures come from real records — nothing here invents a number.
  */
@@ -33,7 +33,7 @@ class DashboardUiRedesignTest extends TestCase
         return $profile;
     }
 
-    /** Assert one "Right now" row shows the given value on the dashboard. */
+    /** Assert one stat card shows the given value on the dashboard. */
     private function assertRightNowRow(string $html, string $label, string $value): void
     {
         $pattern = '/'.preg_quote($label, '/').'<\/span>.*?<span class="v num">'.preg_quote($value, '/').'<\/span>/s';

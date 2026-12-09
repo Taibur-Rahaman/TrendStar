@@ -117,7 +117,8 @@ class MobileLayoutTest extends TestCase
         $this->assertStringContainsString('.side{display:flex;position:fixed', $phone);
         $this->assertStringContainsString('.menu-btn{display:grid}', $phone);
         $this->assertStringContainsString('.top .bal-card,.top .lang-pill{display:none}', $phone);
-        $this->assertStringContainsString('.dash-grid{grid-template-columns:1fr}', $phone);
+        $this->assertStringContainsString('.dash-cols{grid-template-columns:1fr}', $phone);
+        $this->assertStringContainsString('.stat-row{grid-template-columns:1fr 1fr}', $phone);
         $this->assertStringContainsString('.prof-grid{grid-template-columns:1fr}', $phone);
     }
 }
