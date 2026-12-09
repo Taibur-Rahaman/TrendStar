@@ -45,11 +45,22 @@ class CampaignController extends Controller
             ? $campaign->applications()->with('creator')->latest()->get()
             : collect();
 
+        $canApply = $request->user()?->can('apply', $campaign) ?? false;
+        $applyDenial = $request->user() ? Gate::inspect('apply', $campaign)->message() : null;
+
+        // A clipping campaign never takes applications through the regular
+        // form (fixed per-1,000-views rate + verified creators only, both
+        // enforced on the clipping page). Owners keep their management view.
+        if ($campaign->isClipping() && ! $campaign->isOwnedBy($request->user())) {
+            $canApply = false;
+            $applyDenial = 'This is a clipping campaign. Only creators with a verified handle can apply — see the clipping campaign page to apply.';
+        }
+
         return view('campaigns.show', [
             'campaign' => $campaign,
             'isOwner' => $campaign->isOwnedBy($request->user()),
-            'canApply' => $request->user()?->can('apply', $campaign) ?? false,
-            'applyDenial' => $request->user() ? Gate::inspect('apply', $campaign)->message() : null,
+            'canApply' => $canApply,
+            'applyDenial' => $applyDenial,
             'applications' => $applications,
         ]);
     }

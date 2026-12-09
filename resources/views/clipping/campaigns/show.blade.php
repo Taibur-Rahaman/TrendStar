@@ -28,12 +28,16 @@
                 <div class="lockbox" style="margin-top:12px"><x-icon name="lock" :size="16" />This is your campaign. You can't apply to it, even in Creator mode.</div>
             @else
                 @error('apply')<div class="ferr">{{ $message }}</div>@enderror
-                <form method="post" action="{{ route('clipping.campaigns.apply', $campaign) }}">
-                    @csrf
-                    <div class="fld"><label for="message">Message to the brand (optional)</label>
-                        <textarea class="inp" id="message" name="message" maxlength="2000">{{ old('message') }}</textarea></div>
-                    <button class="btn or" type="submit" style="margin-top:16px">Apply as a verified creator</button>
-                </form>
+                @if (! $isVerifiedCreator)
+                    <div class="lockbox" style="margin-top:12px"><x-icon name="lock" :size="16" />Only creators with a verified handle can apply to clipping campaigns. <a href="{{ route('creator.bio.index') }}" style="color:var(--or-d);font-weight:550">Verify your handle first</a>.</div>
+                @else
+                    <form method="post" action="{{ route('clipping.campaigns.apply', $campaign) }}">
+                        @csrf
+                        <div class="fld"><label for="message">Message to the brand (optional)</label>
+                            <textarea class="inp" id="message" name="message" maxlength="2000">{{ old('message') }}</textarea></div>
+                        <button class="btn or" type="submit" style="margin-top:16px">Apply as a verified creator</button>
+                    </form>
+                @endif
             @endif
         @endguest
     </div>

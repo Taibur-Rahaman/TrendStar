@@ -70,6 +70,64 @@ class ClippingFlowTest extends TestCase
         $this->assertDatabaseMissing('campaign_applications', ['campaign_id' => $campaign->id]);
     }
 
+    public function test_unverified_creator_cannot_apply_via_the_regular_route(): void
+    {
+        [$brand, $creator] = [$this->brand(), $this->creator(verified: false)];
+        $campaign = $this->postCampaign($brand);
+
+        // The regular apply form would let any creator join with a free-form
+        // rate and no verification check at all.
+        $this->actingAs($creator)->post("/campaigns/{$campaign->id}/apply", [
+            'quoted_rate' => 5000,
+            'message' => 'Trying the regular route.',
+        ])->assertRedirect("/clipping/campaigns/{$campaign->id}")
+            ->assertSessionHasErrors('apply');
+
+        $this->assertDatabaseMissing('campaign_applications', ['campaign_id' => $campaign->id]);
+    }
+
+    public function test_verified_creator_is_redirected_to_the_clipping_page_via_the_regular_route(): void
+    {
+        [$brand, $creator] = [$this->brand(), $this->creator()];
+        $campaign = $this->postCampaign($brand);
+
+        // Even a verified creator must use the clipping flow (the rate is
+        // fixed per 1,000 views, not a free-form quote).
+        $this->actingAs($creator)->post("/campaigns/{$campaign->id}/apply", [
+            'quoted_rate' => 5000,
+        ])->assertRedirect("/clipping/campaigns/{$campaign->id}")
+            ->assertSessionHasErrors('apply');
+
+        $this->assertDatabaseMissing('campaign_applications', ['campaign_id' => $campaign->id]);
+    }
+
+    public function test_regular_campaign_page_hides_the_apply_form_for_clipping_campaigns(): void
+    {
+        [$brand, $creator] = [$this->brand(), $this->creator(verified: false)];
+        $campaign = $this->postCampaign($brand);
+
+        $this->actingAs($creator)->get("/campaigns/{$campaign->id}")->assertOk()
+            ->assertSee('This is a clipping campaign', false)
+            ->assertSee('clipping/campaigns/'.$campaign->id, false)
+            ->assertDontSee('Send application', false);
+    }
+
+    public function test_clipping_page_shows_verify_prompt_to_unverified_creators_and_form_to_verified(): void
+    {
+        [$brand, $creator] = [$this->brand(), $this->creator(verified: false)];
+        $campaign = $this->postCampaign($brand);
+
+        $this->actingAs($creator)->get("/clipping/campaigns/{$campaign->id}")->assertOk()
+            ->assertSee('Only creators with a verified handle can apply', false)
+            ->assertSee('href="'.route('creator.bio.index').'"', false)
+            ->assertDontSee('Apply as a verified creator', false);
+
+        $verified = $this->creator();
+        $this->actingAs($verified)->get("/clipping/campaigns/{$campaign->id}")->assertOk()
+            ->assertSee('Apply as a verified creator', false)
+            ->assertDontSee('Verify your handle first', false);
+    }
+
     public function test_full_flow_finalize_and_release(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-12-06 10:00:00'));

@@ -122,6 +122,23 @@ class DashboardUiRedesignTest extends TestCase
             ->assertSee('href="'.route('invite.index').'"', false);
     }
 
+    public function test_brand_dashboard_links_to_clipping_campaign_create(): void
+    {
+        $brand = $this->makeUser('Brand', 'brand@example.com', Mode::Brand);
+
+        $this->actingAs($brand)->get('/dashboard')->assertOk()
+            ->assertSee('Clipping campaign', false)
+            ->assertSee('href="'.route('clipping.campaigns.create').'"', false);
+    }
+
+    public function test_creator_dashboard_does_not_link_to_clipping_campaign_create(): void
+    {
+        $creator = $this->makeUser('Creator', 'creator@example.com', Mode::Creator);
+
+        $this->actingAs($creator)->get('/dashboard')->assertOk()
+            ->assertDontSee('href="'.route('clipping.campaigns.create').'"', false);
+    }
+
     public function test_top_bar_language_pill_links_to_settings_and_does_not_switch_ui(): void
     {
         $creator = $this->makeUser('Creator', 'creator@example.com', Mode::Creator);

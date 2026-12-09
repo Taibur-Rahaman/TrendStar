@@ -41,6 +41,7 @@ class ClippingCampaignController extends Controller
             'campaign' => $campaign,
             'isOwner' => $campaign->isOwnedBy(request()->user()),
             'floorMinor' => RateFloorResolver::floorFor($campaign->category),
+            'isVerifiedCreator' => request()->user()?->creatorProfile?->isVerified() ?? false,
         ]);
     }
 }

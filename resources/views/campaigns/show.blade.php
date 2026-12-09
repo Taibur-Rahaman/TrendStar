@@ -28,6 +28,9 @@
                 <div class="lockbox" style="margin-top:12px"><x-icon name="lock" :size="16" />This is your campaign. You can't apply to it, even in Creator mode.</div>
             @elseif (! $canApply)
                 <div class="lockbox" style="margin-top:12px"><x-icon name="info" :size="16" />{{ $applyDenial }}</div>
+                @if ($campaign->isClipping())
+                    <div style="margin-top:12px"><a class="btn gh" href="{{ route('clipping.campaigns.show', $campaign) }}"><x-icon name="video" :size="16" />View the clipping campaign</a></div>
+                @endif
             @else
                 <form method="post" action="{{ route('campaigns.apply', $campaign) }}">
                     @csrf

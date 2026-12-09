@@ -32,6 +32,7 @@
             <div class="qa-grid">
                 @if ($isBrand)
                     <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span>Post campaign</a>
+                    <a class="qa-tile" href="{{ route('clipping.campaigns.create') }}"><span class="rn-ic orange"><x-icon name="video" :size="18" /></span>Clipping campaign</a>
                     <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span>Find creators</a>
                 @else
                     <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span>Find campaigns</a>

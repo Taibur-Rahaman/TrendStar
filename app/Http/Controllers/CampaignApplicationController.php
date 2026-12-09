@@ -18,6 +18,15 @@ class CampaignApplicationController extends Controller
     {
         Gate::authorize('apply', $campaign);
 
+        // Clipping campaigns take applications only through the clipping
+        // flow (fixed per-1,000-views rate + bio-verified creators only).
+        // The regular form would let any creator join with a free-form
+        // rate and no verification check at all.
+        if ($campaign->isClipping()) {
+            return redirect()->route('clipping.campaigns.show', $campaign)
+                ->withErrors(['apply' => 'This is a clipping campaign. Only creators with a verified handle can apply — verify your handle first, then apply from the clipping campaign page.']);
+        }
+
         $data = $request->validate([
             'quoted_rate' => ['required', 'integer', 'min:100', 'max:100000000'],
             'message' => ['nullable', 'string', 'max:2000'],
