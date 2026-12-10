@@ -2,17 +2,19 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Mode;
 use App\Enums\SocialPlatform;
 use App\Models\SocialAccount;
 use App\Models\SocialStatSnapshot;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
+use Tests\Feature\Concerns\BuildsDeals;
 use Tests\TestCase;
 
 class SocialAccountFlowTest extends TestCase
 {
-    use RefreshDatabase;
+    use BuildsDeals, RefreshDatabase;
 
     private function user(string $email = 'c@example.com'): User
     {
@@ -108,6 +110,82 @@ class SocialAccountFlowTest extends TestCase
 
         $this->actingAs($other)->post(route('social-accounts.disconnect', $account))->assertForbidden();
         $this->assertSame('connected', $account->fresh()->status);
+    }
+
+    public function test_brand_mode_shows_brand_profile_and_live_campaigns_not_trendscore(): void
+    {
+        $brand = $this->makeUser('Brand', 'brand@example.com', Mode::Brand);
+        $this->makeCampaign($brand, ['title' => 'Open One']);
+        $this->makeCampaign($brand, ['title' => 'Open Two']);
+
+        $response = $this->actingAs($brand)->get('/social-accounts');
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('Brand profile', $html);
+        $this->assertStringNotContainsString('Creator profile', $html);
+        // TrendScore is creator-only data; it and its provisional copy must
+        // not render in Brand mode.
+        $this->assertStringNotContainsString('TrendScore', $html);
+        $this->assertStringNotContainsString('Under 3 completed deals it is provisional', $html);
+        // The replacement KPI uses the dashboard's own label + sub-copy.
+        $this->assertStringContainsString('Live campaigns', $html);
+        $this->assertStringContainsString('Open for applications', $html);
+        $this->assertMatchesRegularExpression('/Live campaigns<\/span><div class="v">2<\/div>/s', $html);
+        // The mode-neutral KPIs stay.
+        $this->assertStringContainsString('Total views, last 30 days', $html);
+        $this->assertStringContainsString('Connected accounts', $html);
+        $this->assertNoBengaliOrEmoji($html);
+    }
+
+    public function test_creator_mode_still_shows_creator_profile_and_trendscore(): void
+    {
+        $user = $this->user();
+
+        $response = $this->actingAs($user)->get('/social-accounts');
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString('Creator profile', $html);
+        $this->assertStringNotContainsString('Brand profile', $html);
+        $this->assertStringContainsString('TrendScore', $html);
+        $this->assertStringNotContainsString('Live campaigns', $html);
+    }
+
+    public function test_snapshot_stats_use_four_column_grid(): void
+    {
+        $user = $this->user();
+        $account = SocialAccount::create(['user_id' => $user->id, 'platform' => SocialPlatform::Instagram, 'status' => 'connected', 'access_token' => 'tok', 'token_expires_at' => now()->addDays(60)]);
+        SocialStatSnapshot::create(['social_account_id' => $account->id, 'snapshot_date' => today(), 'followers' => 1234, 'views_prev_30d' => 5678, 'avg_view' => 250, 'engagement_rate' => 4.25]);
+
+        $html = $this->actingAs($user)->get('/social-accounts')->assertOk()->getContent();
+
+        // Four snapshot KPIs in one four-column row (was .k3, so the 4th
+        // KPI wrapped to a second row).
+        $this->assertStringContainsString('class="k4"', $html);
+        $this->assertStringContainsString('Followers', $html);
+        $this->assertStringContainsString('Views, last 30 days', $html);
+        $this->assertStringContainsString('Average view', $html);
+        $this->assertStringContainsString('Engagement', $html);
+    }
+
+    public function test_status_pill_and_connect_button_share_the_header_row(): void
+    {
+        $user = $this->user();
+        $account = SocialAccount::create(['user_id' => $user->id, 'platform' => SocialPlatform::Facebook, 'status' => 'connected', 'access_token' => 'tok', 'token_expires_at' => now()->addDays(60)]);
+
+        $html = $this->actingAs($user)->get('/social-accounts')->assertOk()->getContent();
+
+        // The old bottom button row is gone (its inline style was unique).
+        $this->assertStringNotContainsString('margin-top:12px;display:flex;gap:8px', $html);
+        // Connected platform: pill immediately followed by the disconnect
+        // form in the same header row.
+        $this->assertMatchesRegularExpression('/Connected<\/span>\s*<form method="POST"/s', $html);
+        // Unconnected platform: pill immediately followed by the connect
+        // link in the same header row.
+        $this->assertMatchesRegularExpression('/Not connected<\/span>\s*<a class="btn or"/s', $html);
+        // Platform cards sit in the two-column grid.
+        $this->assertStringContainsString('class="plat-grid"', $html);
     }
 
     public function test_page_has_no_bengali_or_emoji(): void

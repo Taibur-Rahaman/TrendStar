@@ -34,6 +34,14 @@ class Message extends Model
                 $message->user_id = $message->sender_user_id;
             }
         });
+
+        // Messages inbox shows the conversation's last_message_at; stamp it
+        // at the source on every creation so the count and the preview can
+        // never disagree again (the column was never written before, so
+        // every conversation rendered "No messages yet").
+        static::created(function (Message $message) {
+            $message->conversation()->update(['last_message_at' => $message->created_at]);
+        });
     }
 
     public function conversation(): BelongsTo

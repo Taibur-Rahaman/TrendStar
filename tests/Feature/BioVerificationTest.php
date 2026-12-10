@@ -106,6 +106,121 @@ class BioVerificationTest extends TestCase
         $this->actingAs($creatorUser)->get('/creator/bio')->assertOk()->assertSee('Verified by Bio Code');
     }
 
+    public function test_badge_label_follows_status_not_the_badge_claim(): void
+    {
+        // A fresh record is status=pending + badge=claimed: the pill must
+        // read "Pending", never "Claimed". 'connected' is never assigned
+        // to a BioVerification, so it has no label arm.
+        $this->assertSame('Pending', (new BioVerification(['status' => 'pending', 'badge' => 'claimed']))->badgeLabel());
+        $this->assertSame('Verified by Bio Code', (new BioVerification(['status' => 'verified', 'badge' => 'verified_bio']))->badgeLabel());
+        $this->assertSame('Failed', (new BioVerification(['status' => 'failed', 'badge' => 'claimed']))->badgeLabel());
+        $this->assertSame('Expired', (new BioVerification(['status' => 'expired', 'badge' => 'claimed']))->badgeLabel());
+        $this->assertSame('Revoked', (new BioVerification(['status' => 'revoked', 'badge' => 'claimed']))->badgeLabel());
+    }
+
+    public function test_pending_record_shows_one_consistent_status_on_the_list(): void
+    {
+        [$creatorUser, $creator] = $this->makeCreator();
+        BioVerification::create([
+            'creator_profile_id' => $creator->id,
+            'platform' => 'instagram',
+            'handle' => '@danacreator',
+            'method' => 'bio_code',
+            'code_hash' => (new BioCodeService)->hashCode('TS-7K2Q9'),
+            'status' => 'pending',
+            'badge' => 'claimed',
+            'checks_used' => 0,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->actingAs($creatorUser)->get('/creator/bio')
+            ->assertOk()
+            ->assertSee('Pending')
+            ->assertDontSee('Claimed');
+    }
+
+    public function test_show_renders_only_the_single_record(): void
+    {
+        [$creatorUser, $creator] = $this->makeCreator();
+        $record = BioVerification::create([
+            'creator_profile_id' => $creator->id,
+            'platform' => 'instagram',
+            'handle' => '@danacreator',
+            'method' => 'bio_code',
+            'code_hash' => (new BioCodeService)->hashCode('TS-7K2Q9'),
+            'status' => 'pending',
+            'badge' => 'claimed',
+            'checks_used' => 0,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+        BioVerification::create([
+            'creator_profile_id' => $creator->id,
+            'platform' => 'tiktok',
+            'handle' => '@danatiktok',
+            'method' => 'bio_code',
+            'code_hash' => (new BioCodeService)->hashCode('TS-3M8ZX'),
+            'status' => 'pending',
+            'badge' => 'claimed',
+            'checks_used' => 0,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->actingAs($creatorUser)->get(route('creator.bio.show', $record))
+            ->assertOk()
+            ->assertSee('@danacreator')
+            ->assertSee('Pending')
+            ->assertSee('Check now')
+            ->assertSee('Back to all verifications')
+            ->assertDontSee('Claimed')
+            ->assertDontSee('@danatiktok')
+            ->assertDontSee('Get a code')
+            ->assertDontSee('Your verifications')
+            ->assertDontSee('Connected accounts');
+    }
+
+    public function test_show_forbids_another_creators_record(): void
+    {
+        [$creatorUser, $creator] = $this->makeCreator();
+        $record = BioVerification::create([
+            'creator_profile_id' => $creator->id,
+            'platform' => 'instagram',
+            'handle' => '@danacreator',
+            'method' => 'bio_code',
+            'code_hash' => (new BioCodeService)->hashCode('TS-7K2Q9'),
+            'status' => 'pending',
+            'badge' => 'claimed',
+            'checks_used' => 0,
+            'expires_at' => now()->addMinutes(15),
+        ]);
+        [$otherUser] = $this->makeCreator('Evan Creator');
+
+        $this->actingAs($otherUser)->get(route('creator.bio.show', $record))
+            ->assertForbidden();
+    }
+
+    public function test_verified_record_shows_verified_by_bio_code_on_show(): void
+    {
+        [$creatorUser, $creator] = $this->makeCreator();
+        $record = BioVerification::create([
+            'creator_profile_id' => $creator->id,
+            'platform' => 'instagram',
+            'handle' => '@danacreator',
+            'method' => 'bio_code',
+            'code_hash' => (new BioCodeService)->hashCode('TS-7K2Q9'),
+            'status' => 'verified',
+            'badge' => 'verified_bio',
+            'checks_used' => 1,
+            'verified_at' => now(),
+            'expires_at' => now()->addMinutes(15),
+        ]);
+
+        $this->actingAs($creatorUser)->get(route('creator.bio.show', $record))
+            ->assertOk()
+            ->assertSee('Verified by Bio Code')
+            ->assertDontSee('Claimed')
+            ->assertDontSee('Check now');
+    }
+
     public function test_expired_code_is_marked_expired_by_the_recheck_command(): void
     {
         [$creatorUser, $creator] = $this->makeCreator();

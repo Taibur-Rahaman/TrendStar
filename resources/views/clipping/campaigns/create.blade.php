@@ -32,8 +32,8 @@
                 <input class="inp" id="video" name="video" type="file" accept="video/mp4,video/quicktime,video/webm">
                 @error('video')<div class="ferr">{{ $message }}</div>@enderror</div>
             <div class="fld"><label for="deadline">Deadline (optional)</label>
-                <input class="inp" id="deadline" name="deadline" type="text" inputmode="numeric" placeholder="YYYY-MM-DD" pattern="[0-9]{4}-[0-9]{2}-[0-9]{2}" maxlength="10" value="{{ old('deadline') }}">
-                <div class="xs mute" style="margin-top:6px">Type the date as YYYY-MM-DD.</div>
+                <input class="inp" id="deadline" name="deadline" type="date" min="{{ now()->addDay()->toDateString() }}" value="{{ old('deadline') }}">
+                <div class="xs mute" style="margin-top:6px">Pick a date, or type it — day, month, then year (use arrow keys to move between them).</div>
                 @error('deadline')<div class="ferr">{{ $message }}</div>@enderror</div>
             <button class="btn or" type="submit" style="margin-top:16px">Post clipping campaign</button>
         </form>

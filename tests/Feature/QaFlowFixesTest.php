@@ -148,7 +148,8 @@ class QaFlowFixesTest extends TestCase
         $brand = $this->makeUser('Brand', 'brand@example.com', Mode::Brand);
 
         $this->actingAs($brand)->get('/campaigns/create')->assertOk()
-            ->assertSee('placeholder="YYYY-MM-DD"', false);
+            ->assertSee('id="deadline" name="deadline" type="date"', false)
+            ->assertDontSee('placeholder="YYYY-MM-DD"', false);
 
         $this->actingAs($brand)->post('/campaigns', [
             'title' => 'Demo Beauty Video Campaign',

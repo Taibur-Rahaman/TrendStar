@@ -77,11 +77,11 @@
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:16px;align-items:start">
         <div class="glass panel">
             <h3>How it works</h3>
-            <ol class="invite-steps">
-                <li><span class="invite-step-n">1</span><div><div class="b sm">Share your link</div><div class="xs mute">Send it to a brand owner you know.</div></div></li>
-                <li><span class="invite-step-n">2</span><div><div class="b sm">They sign up and hire</div><div class="xs mute">The link is recorded once, when they join.</div></div></li>
-                <li><span class="invite-step-n">3</span><div><div class="b sm">You earn on completed deals</div><div class="xs mute">Shown here once each deal is done, then paid monthly.</div></div></li>
-            </ol>
+            <div class="invite-steps">
+                <div class="invite-step"><span class="invite-step-n">1</span><div><div class="b sm">Share your link</div><div class="xs mute">Send it to a brand owner you know.</div></div></div>
+                <div class="invite-step"><span class="invite-step-n">2</span><div><div class="b sm">They sign up and hire</div><div class="xs mute">The link is recorded once, when they join.</div></div></div>
+                <div class="invite-step"><span class="invite-step-n">3</span><div><div class="b sm">You earn on completed deals</div><div class="xs mute">Shown here once each deal is done, then paid monthly.</div></div></div>
+            </div>
         </div>
         <div class="glass panel">
             <div class="row sb"><h3>Joining bonus</h3><span class="pill gr">{{ $bonusMinor > 0 ? 'Active' : 'Not active yet' }}</span></div>

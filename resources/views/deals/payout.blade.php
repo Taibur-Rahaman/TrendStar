@@ -119,7 +119,7 @@
             <div class="fld"><label for="account_ref">Account (number or email)</label>
                 <input class="inp" id="account_ref" name="account_ref" type="text" required>
                 @error('account_ref')<div class="ferr">{{ $message }}</div>@enderror</div>
-            <button class="btn or" type="submit">Save payout method</button>
+            <button class="btn or" type="submit">Add payout method</button>
         </form>
     </div>
 </x-app-shell>

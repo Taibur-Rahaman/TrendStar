@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Domain\Subscriptions\SubscriptionPlan;
 use App\Domain\Subscriptions\SubscriptionService;
+use App\Enums\Mode;
 use App\Models\Subscription;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,9 +16,16 @@ class SubscriptionController extends Controller
 {
     public function index(Request $request): View
     {
+        $user = $request->user();
+
         return view('subscriptions.index', [
             'plans' => SubscriptionPlan::cases(),
-            'subscriptions' => $request->user()->subscriptions()->latest()->get(),
+            // Creator Boost is a creator-only plan: a brand account sees
+            // no value in it, so the view hides it in Brand mode. store()
+            // is unchanged (see the audit-fixes report) — eligibility is a
+            // separate decision tied to the separate-accounts brief.
+            'isBrand' => ($user->active_mode ?? Mode::Creator) === Mode::Brand,
+            'subscriptions' => $user->subscriptions()->latest()->get(),
             'categories' => config('trendstar.categories'),
         ]);
     }

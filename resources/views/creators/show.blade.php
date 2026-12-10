@@ -45,7 +45,7 @@
                     <a class="btn gh" href="{{ route('creator.profile.edit') }}"><x-icon name="pencil" :size="16" />Edit profile</a>
                 @endif
             </div>
-            <div class="prof-stats" style="grid-template-columns:repeat(3,1fr)">
+            <div class="prof-stats cols-3">
                 <div><div class="lbl">Followers</div><div class="v num">{{ \App\Support\Money::compact((int) $profile->followers_count) }}</div></div>
                 <div><div class="lbl">Avg. views, last 10</div><div class="v num">{{ \App\Support\Money::compact($avgViews) }}</div></div>
                 <div><div class="lbl">Engagement</div><div class="v num">{{ rtrim(rtrim(number_format($engagement, 2), '0'), '.') }}%</div></div>
@@ -76,8 +76,8 @@
             <div class="pgrid">
                 @foreach ($profile->portfolioItems as $item)
                     <a href="{{ $item->media_url }}" target="_blank" rel="noopener noreferrer nofollow" class="ccard">
-                        <div class="th tone-{{ $profile->category }}" style="aspect-ratio:9/16">
-                            @if ($item->thumbnail_path)<img src="{{ \App\Support\WebpImage::url($item->thumbnail_path) }}" alt="{{ $item->title }}" loading="lazy">@endif
+                        <div class="th tone-{{ $profile->category }} prof-thumb">
+                            @if ($item->thumbnail_path)<img src="{{ \App\Support\WebpImage::url($item->thumbnail_path) }}" alt="{{ $item->title }}" loading="lazy">@else<div class="th-empty"><span class="b">{{ $item->title }}</span><span class="xs">No preview image</span></div>@endif
                             <div class="shade"></div>
                             @if ($item->platform)<div class="plat"><span><x-icon :name="$item->platform" :size="12" /></span></div>@endif
                             @if ($item->views_at_upload)<span class="dur">{{ \App\Support\Money::compact((int) $item->views_at_upload) }} views · self-reported</span>@endif
@@ -89,7 +89,7 @@
         </section>
     @endif
 
-    <div class="grid" style="grid-template-columns:1fr 1fr;gap:16px;margin-top:28px">
+    <div class="grid" style="grid-template-columns:1fr 1fr;gap:16px;margin-top:28px;align-items:start">
         <section class="glass panel">
             <h3>Rate card</h3>
             @forelse ($profile->creatorPackages as $package)
@@ -112,16 +112,14 @@
         </section>
     </div>
 
-    @if ($profile->availability->isNotEmpty())
-        <section class="glass panel" style="margin-top:16px">
-            <h3>Next 30 days</h3>
-            <div class="cal" style="margin-top:12px">
-                @foreach ($profile->availability as $day)
-                    <span class="{{ $day->status }}" title="{{ \App\Support\ProfileOptions::AVAILABILITY_STATUSES[$day->status] ?? $day->status }}"><b>{{ $day->date->format('j') }}</b>{{ $day->date->format('M') }}</span>
-                @endforeach
-            </div>
-        </section>
-    @endif
+    <section class="glass panel" style="margin-top:16px">
+        <h3>Next 30 days</h3>
+        <div class="cal" style="margin-top:12px">
+            @foreach ($availabilityWindow as $day)
+                <span class="{{ $day['status'] ?? 'blocked' }}" title="{{ \App\Support\ProfileOptions::AVAILABILITY_STATUSES[$day['status'] ?? 'blocked'] ?? 'Not taking work' }}"><b>{{ $day['date']->format('j') }}</b> {{ $day['date']->format('M') }}</span>
+            @endforeach
+        </div>
+    </section>
 
     <div class="note" style="margin-top:16px"><x-icon name="lock" :size="16" /><span>Contact details stay private. Hire through TrendStar to chat, share drafts and pay through escrow.</span></div>
 </div>

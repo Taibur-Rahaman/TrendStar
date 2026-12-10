@@ -18,12 +18,27 @@ class CreatorProfileController extends Controller
             'creatorPackages' => fn ($q) => $q->where('is_active', true)->with('creatorPackageItems')->orderBy('bundle_price_minor'),
             'customServices' => fn ($q) => $q->where('status', 'active')->orderBy('price_minor'),
             'portfolioItems' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')->limit(5),
-            'availability' => fn ($q) => $q->where('date', '>=', today())->where('date', '<=', today()->addDays(30))->orderBy('date'),
+            // Exactly the 30 days the page heading promises (today..today+29).
+            'availability' => fn ($q) => $q->where('date', '>=', today())->where('date', '<=', today()->addDays(29))->orderBy('date'),
         ]);
+
+        // Page audit 2026-12-10 (/creators/1): the section is "Next 30 days"
+        // but only the creator's saved rows rendered (6 dates for the demo
+        // creator, 15–20 Dec). Build the real 30-day window instead: a day
+        // with a saved row keeps its status; a day with no record renders
+        // as 'blocked' (not taking work) — no availability is invented and
+        // no rows are created, the underlying records are untouched.
+        $saved = $creatorProfile->availability->keyBy(fn ($day) => $day->date->toDateString());
+        $availabilityWindow = collect(range(0, 29))->map(function ($offset) use ($saved) {
+            $date = today()->addDays($offset);
+
+            return ['date' => $date, 'status' => $saved[$date->toDateString()]->status ?? null];
+        });
 
         return view('creators.show', [
             'profile' => $creatorProfile,
             'isOwner' => auth()->id() === $creatorProfile->user_id,
+            'availabilityWindow' => $availabilityWindow,
         ]);
     }
 }

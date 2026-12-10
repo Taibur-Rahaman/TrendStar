@@ -81,17 +81,17 @@
                 <div class="sec-title"><h3>Quick actions</h3></div>
                 <div class="qa-grid">
                     @if ($isBrand)
-                        <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span>Post campaign</a>
-                        <a class="qa-tile" href="{{ route('clipping.campaigns.create') }}"><span class="rn-ic orange"><x-icon name="video" :size="18" /></span>Clipping campaign</a>
-                        <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span>Find creators</a>
+                        <a class="qa-tile" href="{{ route('campaigns.create') }}"><span class="rn-ic orange"><x-icon name="plus" :size="18" /></span> Post campaign</a>
+                        <a class="qa-tile" href="{{ route('clipping.campaigns.create') }}"><span class="rn-ic orange"><x-icon name="video" :size="18" /></span> Clipping campaign</a>
+                        <a class="qa-tile" href="{{ route('creators.index') }}"><span class="rn-ic blue"><x-icon name="search" :size="18" /></span> Find creators</a>
                     @else
-                        <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span>Find campaigns</a>
-                        <a class="qa-tile" href="{{ route('creator.profile.edit') }}"><span class="rn-ic blue"><x-icon name="user" :size="18" /></span>My profile</a>
+                        <a class="qa-tile" href="{{ route('campaigns.index') }}"><span class="rn-ic orange"><x-icon name="compass" :size="18" /></span> Find campaigns</a>
+                        <a class="qa-tile" href="{{ route('creator.profile.edit') }}"><span class="rn-ic blue"><x-icon name="user" :size="18" /></span> My profile</a>
                     @endif
-                    <a class="qa-tile" href="{{ route('messages.index') }}"><span class="rn-ic green"><x-icon name="message-square" :size="18" /></span>Messages</a>
-                    <a class="qa-tile" href="{{ route('wallet.index') }}"><span class="rn-ic amber"><x-icon name="wallet" :size="18" /></span>Wallet</a>
-                    <a class="qa-tile" href="{{ route('invite.index') }}"><span class="rn-ic orange"><x-icon name="gift" :size="18" /></span>Invite &amp; Earn</a>
-                    <a class="qa-tile" href="{{ route('home') }}"><span class="rn-ic blue"><x-icon name="eye" :size="18" /></span>Marketplace</a>
+                    <a class="qa-tile" href="{{ route('messages.index') }}"><span class="rn-ic green"><x-icon name="message-square" :size="18" /></span> Messages</a>
+                    <a class="qa-tile" href="{{ route('wallet.index') }}"><span class="rn-ic amber"><x-icon name="wallet" :size="18" /></span> Wallet</a>
+                    <a class="qa-tile" href="{{ route('invite.index') }}"><span class="rn-ic orange"><x-icon name="gift" :size="18" /></span> Invite &amp; Earn</a>
+                    <a class="qa-tile" href="{{ route('home') }}"><span class="rn-ic blue"><x-icon name="eye" :size="18" /></span> Marketplace</a>
                 </div>
             </section>
 
@@ -125,11 +125,11 @@
                  black card, mode badge, available balance, escrow. Real
                  wallet totals only; the whole card links to the wallet. --}}
             <a class="wallet-card" href="{{ route('wallet.index') }}">
-                <span class="wc-top"><span>TrendStar Wallet</span><span class="wc-badge">{{ $isBrand ? 'BRAND' : 'CREATOR' }}</span></span>
+                <span class="wc-top"><span>TrendStar Wallet</span> <span class="wc-badge">{{ $isBrand ? 'BRAND' : 'CREATOR' }}</span></span>
                 <span class="wc-chip" aria-hidden="true"></span>
                 <span class="wc-lbl">Available balance</span>
                 <span class="wc-amount num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span>
-                <span class="wc-foot"><span>{{ $user->name }}</span><span>Escrow {{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></span>
+                <span class="wc-foot"><span>{{ $user->name }}</span> <span>Escrow {{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></span>
             </a>
 
             {{-- Dashboard UI redesign: wallet breakdown. No top-up flow
@@ -139,10 +139,10 @@
             <section class="glass panel dash-card">
                 <div class="sec-title"><h3>Wallet</h3><a class="btn gh sm" href="{{ route('wallet.index') }}">View wallet</a></div>
                 <div class="wc-rows">
-                    <div class="wc-row"><span>Ready to pay out</span><span class="num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span></div>
-                    <div class="wc-row"><span>In {{ config('trendstar.payout_hold_days') }}-day hold</span><span class="num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</span></div>
-                    <div class="wc-row"><span>Paid out</span><span class="num">{{ \App\Support\Money::format($walletTotals['paid']) }}</span></div>
-                    <div class="wc-row"><span>Held in escrow</span><span class="num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></div>
+                    <div class="wc-row"><span>Ready to pay out</span> <span class="num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span></div>
+                    <div class="wc-row"><span>In {{ config('trendstar.payout_hold_days') }}-day hold</span> <span class="num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</span></div>
+                    <div class="wc-row"><span>Paid out</span> <span class="num">{{ \App\Support\Money::format($walletTotals['paid']) }}</span></div>
+                    <div class="wc-row"><span>Held in escrow</span> <span class="num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></div>
                 </div>
             </section>
 
@@ -151,14 +151,14 @@
             <section class="glass panel dash-card">
                 @if ($isBrand)
                     <div class="wc-rows">
-                        <div class="wc-row"><span>Platform fee for brands</span><span class="num">{{ config('trendstar.brand_fee_percent') }}%</span></div>
-                        <div class="wc-row"><span>Draft review window</span><span class="num">{{ config('trendstar.draft_review_hours') }}h</span></div>
+                        <div class="wc-row"><span>Platform fee for brands</span> <span class="num">{{ config('trendstar.brand_fee_percent') }}%</span></div>
+                        <div class="wc-row"><span>Draft review window</span> <span class="num">{{ config('trendstar.draft_review_hours') }}h</span></div>
                     </div>
                     <div class="xs mute" style="margin-top:10px">Unflagged drafts auto-approve after {{ config('trendstar.draft_auto_approve_hours') }}h.</div>
                 @else
                     <div class="wc-rows">
-                        <div class="wc-row"><span>TrendStar fee</span><span class="num">{{ config('trendstar.creator_commission_percent') }}%</span></div>
-                        <div class="wc-row"><span>Payout hold</span><span class="num">{{ config('trendstar.payout_hold_days') }} days</span></div>
+                        <div class="wc-row"><span>TrendStar fee</span> <span class="num">{{ config('trendstar.creator_commission_percent') }}%</span></div>
+                        <div class="wc-row"><span>Payout hold</span> <span class="num">{{ config('trendstar.payout_hold_days') }} days</span></div>
                     </div>
                     <div class="xs mute" style="margin-top:10px">{{ config('trendstar.monthly_cashback_percent') }}% back from your 2nd deal each month.</div>
                 @endif

@@ -56,12 +56,8 @@ class BioVerificationController extends Controller
     {
         $this->authorize('view', $bioVerification);
 
-        return view('creator.bio.index', [
-            'profile' => $bioVerification->creatorProfile,
-            'verifications' => BioVerification::where('creator_profile_id', $bioVerification->creator_profile_id)->latest()->paginate(20),
-            'accounts' => $bioVerification->creatorProfile->connectedSocialAccounts()->latest()->get(),
-            'platforms' => BioVerification::PLATFORMS,
-            'selected' => $bioVerification,
+        return view('creator.bio.show', [
+            'verification' => $bioVerification,
         ]);
     }
 

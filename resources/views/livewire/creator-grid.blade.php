@@ -33,6 +33,10 @@
         @endforelse
     </div>
 
+    @if ($full && $creators->total() > 0 && $creators->total() < 5)
+        <p class="sm mute" style="margin-top:16px">Only {{ number_format($creators->total()) }} {{ $creators->total() === 1 ? 'creator' : 'creators' }} so far — new creators appear here as they join.</p>
+    @endif
+
     @if ($full && $creators->hasPages())
         <nav class="pagin row gap8" aria-label="Pagination" style="align-items:center">
             <button type="button" class="btn gh sm" wire:click="previousPage" @disabled($creators->onFirstPage())>Previous</button>

@@ -7,10 +7,13 @@
             <div><div class="lbl">Deal amount</div><div class="v">{{ \App\Support\Money::format((int) $deal->amount_minor, $deal->currency) }}</div></div>
             <div><div class="lbl">Add-ons</div><div class="v">{{ \App\Support\Money::format((int) $deal->addons_amount_minor, $deal->currency) }}</div></div>
             <div><div class="lbl">Gateway fee (brand pays separately)</div><div class="v">{{ \App\Support\Money::format((int) $deal->gateway_fee_minor, $deal->currency) }}</div></div>
-            <div><div class="lbl">TrendStar keeps (30%)</div><div class="v">{{ \App\Support\Money::format((int) $deal->commission_minor, $deal->currency) }}</div></div>
-            <div><div class="lbl">Cashback</div><div class="v">{{ \App\Support\Money::format((int) $deal->cashback_minor, $deal->currency) }}</div></div>
-            <div><div class="lbl">Creator receives</div><div class="v">{{ \App\Support\Money::format((int) $deal->creator_net_minor, $deal->currency) }}</div></div>
+            <div><div class="lbl">TrendStar keeps (30%){{ $estimatedSplit ? ' (Estimated)' : '' }}</div><div class="v">{{ \App\Support\Money::format($estimatedSplit ? $estimatedSplit->commissionMinor : (int) $deal->commission_minor, $deal->currency) }}</div></div>
+            <div><div class="lbl">Cashback{{ $estimatedSplit ? ' (Estimated)' : '' }}</div><div class="v">{{ \App\Support\Money::format($estimatedSplit ? $estimatedSplit->cashbackMinor : (int) $deal->cashback_minor, $deal->currency) }}</div></div>
+            <div><div class="lbl">Creator receives{{ $estimatedSplit ? ' (Estimated)' : '' }}</div><div class="v">{{ \App\Support\Money::format($estimatedSplit ? $estimatedSplit->creatorNetMinor : (int) $deal->creator_net_minor, $deal->currency) }}</div></div>
         </div>
+        @if ($estimatedSplit)
+            <p class="xs mute" style="margin-top:8px">Estimated — finalised when the draft is approved; a 10% cashback may apply from the creator's 2nd deal this month.</p>
+        @endif
         @if ($deal->payout_release_at)
             <p style="margin-top:14px"><strong>{{ $deal->holdDaysRemaining() }} days left</strong> on the 7-day payout hold. Releases {{ $deal->payout_release_at->format('M j, Y') }}.</p>
         @endif

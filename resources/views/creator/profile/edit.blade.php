@@ -287,7 +287,7 @@
                 <div class="cal" style="margin-top:10px">
                     @foreach ($profile->availability as $day)
                         <form method="post" action="{{ route('creator.profile.availability.destroy', $day->id) }}" style="margin:0">@csrf @method('DELETE')
-                            <button type="submit" title="{{ \App\Support\ProfileOptions::AVAILABILITY_STATUSES[$day->status] ?? $day->status }}{{ $day->note ? ': '.$day->note : '' }} (click to clear)" style="border:0;background:none;padding:0"><span class="{{ $day->status }}"><b>{{ $day->date->format('j') }}</b>{{ $day->date->format('M') }}</span></button>
+                            <button type="submit" title="{{ \App\Support\ProfileOptions::AVAILABILITY_STATUSES[$day->status] ?? $day->status }}{{ $day->note ? ': '.$day->note : '' }} (click to clear)" style="border:0;background:none;padding:0"><span class="{{ $day->status }}"><b>{{ $day->date->format('j') }}</b> {{ $day->date->format('M') }}</span></button>
                         </form>
                     @endforeach
                 </div>

@@ -46,12 +46,13 @@
             @endif
         @endguest
     </div>
-</div>
-</x-layouts.base>
 
-    @if ($isOwner && $applications->isNotEmpty())
+    @if ($isOwner)
     <div class="glass panel" style="margin-top:16px;padding:24px">
         <h3>Applications ({{ $applications->count() }})</h3>
+        @if ($applications->isEmpty())
+            <p class="mute" style="margin-top:10px">No applications yet.</p>
+        @endif
         @foreach ($applications as $application)
             <div class="row sb" style="padding:12px 0;border-top:1px solid var(--line);margin-top:10px">
                 <span><strong>{{ $application->creator->name }}</strong> — {{ \App\Support\Money::format((int) $application->quoted_rate_minor, $campaign->currency) }} · {{ ucfirst($application->status) }}@if ($application->message)<br><span class="mute">{{ $application->message }}</span>@endif</span>
@@ -102,3 +103,5 @@
         });
     </script>
     @endif
+</div>
+</x-layouts.base>

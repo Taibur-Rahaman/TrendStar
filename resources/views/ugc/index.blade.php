@@ -1,5 +1,5 @@
 <x-layouts.base title="UGC Library">
-<x-guest-topbar />
+<x-guest-topbar :hide-search="true" />
 <x-flash />
 <div class="wrap" style="max-width:1100px;padding-top:28px;padding-bottom:48px">
     <div class="row gap10" style="justify-content:space-between;align-items:center">
@@ -33,6 +33,9 @@
     @empty
         <div class="glass panel" style="padding:28px"><p class="mute">No videos in the library yet.</p></div>
     @endforelse
+    @if ($listings->total() > 0 && $listings->total() < 3)
+        <p class="sm mute" style="margin:4px 0 16px">Only {{ number_format($listings->total()) }} {{ $listings->total() === 1 ? 'video' : 'videos' }} in the library so far.</p>
+    @endif
     {{ $listings->links() }}
 </div>
 </x-layouts.base>

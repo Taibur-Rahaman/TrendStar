@@ -50,10 +50,17 @@ class BioVerification extends Model
 
     public function badgeLabel(): string
     {
-        return match ($this->badge) {
-            'verified_bio' => 'Verified by Bio Code',
-            'connected' => 'Connected',
-            default => 'Claimed',
+        // The pill and the printed status must never disagree. A fresh
+        // record is status=pending + badge=claimed, so it reads "Pending",
+        // not "Claimed". The badge alone no longer drives the label:
+        // 'connected' is never assigned to a BioVerification (that label
+        // lives on ConnectedSocialAccount), so there is no 'connected' arm.
+        return match ($this->status) {
+            'verified' => 'Verified by Bio Code',
+            'failed' => 'Failed',
+            'expired' => 'Expired',
+            'revoked' => 'Revoked',
+            default => 'Pending',
         };
     }
 

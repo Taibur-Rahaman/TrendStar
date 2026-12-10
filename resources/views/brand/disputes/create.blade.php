@@ -8,7 +8,7 @@
                 <label for="deal_id">Deal</label>
                 <select class="inp" id="deal_id" name="deal_id" required>
                     @foreach ($deals as $deal)
-                        <option value="{{ $deal->id }}" @selected(old('deal_id') == $deal->id)>{{ $deal->reference }} — {{ $deal->title }} ({{ $deal->status }})</option>
+                        <option value="{{ $deal->id }}" @selected(old('deal_id') == $deal->id)>{{ $deal->reference }} — {{ $deal->title }} ({{ ucfirst(str_replace('_', ' ', $deal->status)) }})</option>
                     @endforeach
                 </select>
                 @error('deal_id')<div class="ferr">{{ $message }}</div>@enderror

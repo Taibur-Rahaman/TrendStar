@@ -8,7 +8,7 @@
     <title>{{ !empty($title) ? $title.' · ' : '' }}{{ config('app.name') }}</title>
     <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
     <link rel="preload" href="/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ asset('css/trendstar.css') }}?v=1">
+    <link rel="stylesheet" href="{{ asset('css/trendstar.css') }}?v=2">
     @stack('head')
 </head>
 <body>

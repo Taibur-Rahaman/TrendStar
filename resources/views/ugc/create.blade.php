@@ -15,6 +15,7 @@
                 @error('description')<div class="ferr">{{ $message }}</div>@enderror</div>
             <div class="fld"><label for="niche">Niche</label>
                 <select class="inp" id="niche" name="niche" required>
+                    <option value="" disabled @selected(old('niche') === null)>Select niche</option>
                     @foreach ($categories as $key => $label)<option value="{{ $key }}" @selected(old('niche') === $key)>{{ $label }}</option>@endforeach
                 </select>
                 @error('niche')<div class="ferr">{{ $message }}</div>@enderror</div>

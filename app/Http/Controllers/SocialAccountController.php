@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Social\OAuthConnectService;
+use App\Enums\Mode;
 use App\Enums\SocialPlatform;
+use App\Models\Campaign;
 use App\Models\SocialAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,12 +28,23 @@ class SocialAccountController extends Controller
             ->map(fn ($day) => $day->sum('views_prev_30d'))
             ->sortKeys();
 
+        // Brand mode: TrendScore is creator-only data (it lives on
+        // CreatorProfile, no brand equivalent exists), so the page shows
+        // the live-campaign count instead — the exact query from
+        // DashboardController::brandRightNow().
+        $isBrand = ($user->active_mode ?? Mode::Creator) === Mode::Brand;
+        $liveCampaigns = $isBrand
+            ? Campaign::where('user_id', $user->id)->where('status', 'open')->count()
+            : 0;
+
         return view('social-accounts.index', [
             'accounts' => $accounts,
             'platforms' => SocialPlatform::cases(),
             'totalViews' => $totalViews,
             'graph' => $graph,
             'trendScore' => $user->creatorProfile?->trend_score ?? 0,
+            'isBrand' => $isBrand,
+            'liveCampaigns' => $liveCampaigns,
             'expiring' => $accounts->filter(fn (SocialAccount $a) => $a->needsReconnectReminder()),
         ]);
     }

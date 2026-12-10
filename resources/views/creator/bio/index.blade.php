@@ -44,39 +44,6 @@
             </form>
         </div>
 
-        @isset($selected)
-            <div class="glass panel" style="margin-top:16px;max-width:640px">
-                <h3>{{ ucfirst($selected->platform) }} · {{ $selected->handle }}</h3>
-                <p class="mute sm" style="margin-top:8px">Status: {{ ucfirst($selected->status) }} · Badge: {{ $selected->badgeLabel() }} · Checks used: {{ $selected->checks_used }} of 10 · Expires {{ $selected->expires_at->format('d M Y, H:i') }}</p>
-                @if ($selected->status === 'pending')
-                    <form method="post" action="{{ route('creator.bio.check', $selected) }}" style="margin-top:12px">
-                        @csrf
-                        <button class="btn gh sm" type="submit">Check now</button>
-                    </form>
-                    <form method="post" action="{{ route('creator.bio.proof', $selected) }}" style="margin-top:12px">
-                        @csrf
-                        <div class="fld">
-                            <label for="proof_method">Submit proof</label>
-                            <select class="inp" id="proof_method" name="method">
-                                <option value="screenshot_manual">Screenshot + admin check</option>
-                                <option value="bio_link">Unique bio link</option>
-                                <option value="business_email">Code sent to business email</option>
-                                <option value="video_comment">Code comment on your video</option>
-                            </select>
-                        </div>
-                        <div class="fld">
-                            <label for="screenshot_path">Screenshot path (if any)</label>
-                            <input class="inp" id="screenshot_path" name="screenshot_path" placeholder="uploads/bio/shot.png">
-                        </div>
-                        <button class="btn or sm" type="submit" style="margin-top:12px">Submit proof</button>
-                    </form>
-                @endif
-                @if ($selected->admin_note)
-                    <p class="sm" style="margin-top:12px">Admin note: {{ $selected->admin_note }}</p>
-                @endif
-            </div>
-        @endisset
-
         <div class="glass panel" style="margin-top:16px;max-width:640px">
             <h3>Your verifications</h3>
             @forelse ($verifications as $verification)

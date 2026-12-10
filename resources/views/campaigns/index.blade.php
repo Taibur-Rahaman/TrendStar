@@ -1,5 +1,5 @@
 <x-layouts.base title="Live campaigns">
-<x-guest-topbar />
+<x-guest-topbar :hide-search="true" />
 <div class="wrap" style="padding-bottom:48px">
     <form method="get" action="{{ route('campaigns.index') }}" class="row gap8 filter-bar" role="search" style="margin-bottom:16px">
         <input class="inp" type="search" name="q" value="{{ $q ?? '' }}" placeholder="Search campaigns" style="max-width:320px">
@@ -20,6 +20,9 @@
             <div class="empty" style="grid-column:1/-1">No open campaigns in this category.</div>
         @endforelse
     </div>
+    @if ($campaigns->total() > 0 && $campaigns->total() < 3)
+        <p class="sm mute" style="margin-top:16px">Only {{ number_format($campaigns->total()) }} open {{ $campaigns->total() === 1 ? 'campaign' : 'campaigns' }} in this category so far.@auth <a class="lnk" href="{{ route('campaigns.create') }}">Post a campaign</a> to add another.@endauth</p>
+    @endif
     @if ($campaigns->hasPages())<div class="pagin">{{ $campaigns->links() }}</div>@endif
 </div>
 </x-layouts.base>

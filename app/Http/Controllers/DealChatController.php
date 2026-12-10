@@ -23,10 +23,25 @@ class DealChatController extends Controller
 
     public function store(StoreMessageRequest $request, Conversation $conversation): RedirectResponse
     {
+        // Same parties-only gate as show()/report(): the form request also
+        // checks the deal policy, this is the controller-level enforcement.
+        $this->authorize('view', $conversation);
+
+        $user = $request->user();
+
+        // Record which side the message was sent from. The sender's active
+        // mode is the fact (a creator-1 account posting in Brand mode is a
+        // brand-side message); fall back to inferring from the deal parties
+        // when the mode is unset.
+        $sentAs = $user->active_mode?->value
+            ?? ((int) $user->id === (int) $conversation->brand_user_id ? 'brand'
+                : ((int) $user->id === (int) $conversation->creator_user_id ? 'creator' : null));
+
         $conversation->messages()->create([
-            'user_id' => $request->user()->id,
+            'user_id' => $user->id,
             'body' => $request->validated('body'),
             'is_flagged' => false,
+            'sent_as' => $sentAs,
         ]);
 
         return redirect()->route('deals.chat', $conversation);

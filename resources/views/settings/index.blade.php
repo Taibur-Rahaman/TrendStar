@@ -6,18 +6,18 @@
         <h3>Working mode</h3>
         <p class="mute sm" style="margin-top:6px">One account works both ways. Switch between hiring creators and getting hired at any time.</p>
         <form method="post" action="{{ route('mode.update') }}" class="row gap8" style="margin-top:14px">@csrf
-            <button class="btn {{ $isBrand ? 'gh' : 'or' }}" name="mode" value="creator" @if(! $isBrand) aria-pressed="true" @endif><x-icon name="video" :size="16" />Creator mode</button>
-            <button class="btn {{ $isBrand ? 'or' : 'gh' }}" name="mode" value="brand" @if($isBrand) aria-pressed="true" @endif><x-icon name="briefcase" :size="16" />Brand mode</button>
+            <button class="btn {{ $isBrand ? 'gh' : 'or' }}" name="mode" value="creator" @if(! $isBrand) aria-pressed="true" @endif><x-icon name="video" :size="16" /> Creator mode</button>
+            <button class="btn {{ $isBrand ? 'or' : 'gh' }}" name="mode" value="brand" @if($isBrand) aria-pressed="true" @endif><x-icon name="briefcase" :size="16" /> Brand mode</button>
         </form>
         <div class="row gap8" style="margin-top:14px">
-            <a class="btn gh sm" href="{{ route('creator.profile.edit') }}"><x-icon name="user" :size="14" />Creator profile</a>
-            <a class="btn gh sm" href="{{ route('brand.profile.edit') }}"><x-icon name="briefcase" :size="14" />Brand profile</a>
+            <a class="btn gh sm" href="{{ route('creator.profile.edit') }}"><x-icon name="user" :size="14" /> Creator profile</a>
+            <a class="btn gh sm" href="{{ route('brand.profile.edit') }}"><x-icon name="briefcase" :size="14" /> Brand profile</a>
         </div>
     </section>
 
     <section class="glass panel" id="language" style="margin-top:16px">
         <h3>Language</h3>
-        <div class="note" style="margin-top:10px"><x-icon name="globe" :size="16" /><span>TrendStar is in English for now. A Bangla option will be added here, in Settings, in a later update.</span></div>
+        <div class="note" style="margin-top:10px"><x-icon name="globe" :size="16" /> <span>TrendStar is in English for now. A Bangla option will be added here, in Settings, in a later update.</span></div>
     </section>
 
     <section class="glass panel" id="notifications" style="margin-top:16px">
@@ -32,7 +32,7 @@
 
         <div class="row sb" style="margin-top:22px"><div class="b sm">Recent notifications</div>
             @if ($notifications->whereNull('read_at')->isNotEmpty())
-                <form method="post" action="{{ route('settings.notifications.read') }}">@csrf<button class="btn gh sm" type="submit"><x-icon name="check" :size="14" />Mark all read</button></form>
+                <form method="post" action="{{ route('settings.notifications.read') }}">@csrf<button class="btn gh sm" type="submit"><x-icon name="check" :size="14" /> Mark all read</button></form>
             @endif
         </div>
         @forelse ($notifications as $n)

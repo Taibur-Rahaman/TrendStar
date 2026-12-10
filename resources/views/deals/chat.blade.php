@@ -5,7 +5,16 @@
         <div style="margin-top:16px">
             @forelse ($conversation->messages->sortBy('created_at') as $message)
                 <div style="padding:10px 0;border-top:1px solid var(--line)">
-                    <strong>{{ $message->user->name }}</strong> <span class="xs mute">{{ $message->created_at->diffForHumans() }}</span>
+                    @php
+                        // sent_as is the side recorded at send time. Brand-side
+                        // messages show the deal brand's name + Brand pill,
+                        // creator-side the deal creator's name + Creator pill.
+                        // Pre-fix rows (sent_as NULL) keep the bare account
+                        // name with no pill — never mislabelled on a guess.
+                        $side = $message->sent_as === 'brand' ? 'Brand' : ($message->sent_as === 'creator' ? 'Creator' : null);
+                        $sideName = $message->sent_as === 'brand' ? $deal->brand->name : ($message->sent_as === 'creator' ? $deal->creator->name : $message->user->name);
+                    @endphp
+                    <strong>{{ $sideName }}</strong>@if ($side) <span class="pill gr">{{ $side }}</span>@endif <span class="xs mute">{{ $message->created_at->diffForHumans() }}</span>
                     <p>{{ $message->body }}</p>
                     @if (auth()->id() !== $message->user_id)
                         <form method="post" action="{{ route('deals.chat.report', [$conversation, $message]) }}" style="display:inline">@csrf
