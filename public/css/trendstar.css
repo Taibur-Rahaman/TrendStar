@@ -479,6 +479,13 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 .wc-lbl{display:block;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.55)}
 .wc-amount{display:block;font-size:32px;font-weight:700;letter-spacing:-.02em;margin-top:2px}
 .wc-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;font-size:13px;color:rgba(255,255,255,.75)}
+/* Audit fix, 2026-12-11: the card's middle band was a left-aligned
+   stack, leaving the right ~60% of the black card empty. Chip and
+   balance now share one flex row (chip left, balance right-aligned),
+   so the band spans the card. No new data — same figures. */
+.wc-mid{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:18px 0 14px}
+.wc-mid .wc-chip{margin:0}
+.wc-balance{display:block;text-align:right}
 
 /* Wallet breakdown + platform rules rows. */
 .wc-rows{margin-top:6px}

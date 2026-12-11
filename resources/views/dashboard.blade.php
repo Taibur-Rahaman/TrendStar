@@ -126,9 +126,19 @@
                  wallet totals only; the whole card links to the wallet. --}}
             <a class="wallet-card" href="{{ route('wallet.index') }}">
                 <span class="wc-top"><span>TrendStar Wallet</span> <span class="wc-badge">{{ $isBrand ? 'BRAND' : 'CREATOR' }}</span></span>
-                <span class="wc-chip" aria-hidden="true"></span>
-                <span class="wc-lbl">Available balance</span>
-                <span class="wc-amount num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span>
+                {{-- Audit fix, 2026-12-11: the middle band was a
+                     left-aligned stack (chip, label, amount), leaving
+                     the right ~60% of the black card empty. The chip
+                     and the balance now share one flex row — chip left,
+                     balance right — so the band spans the card. Same
+                     real figures, no new data. --}}
+                <span class="wc-mid">
+                    <span class="wc-chip" aria-hidden="true"></span>
+                    <span class="wc-balance">
+                        <span class="wc-lbl">Available balance</span>
+                        <span class="wc-amount num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span>
+                    </span>
+                </span>
                 <span class="wc-foot"><span>{{ $user->name }}</span> <span>Escrow {{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></span>
             </a>
 
@@ -147,8 +157,13 @@
             </section>
 
             {{-- The old KPI row, folded into the right column: the same
-                 platform figures, no duplication with the stat cards. --}}
+                 platform figures, no duplication with the stat cards.
+                 It carries its "Platform rules" heading (audit fix,
+                 2026-12-11: the section rendered headingless on both
+                 dashboards — the string did not exist anywhere in the
+                 code). Values are read from config, unchanged. --}}
             <section class="glass panel dash-card">
+                <div class="sec-title"><h3>Platform rules</h3></div>
                 @if ($isBrand)
                     <div class="wc-rows">
                         <div class="wc-row"><span>Platform fee for brands</span> <span class="num">{{ config('trendstar.brand_fee_percent') }}%</span></div>
