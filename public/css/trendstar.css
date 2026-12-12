@@ -445,6 +445,12 @@ a.irow:focus-visible,.stretch:focus-visible{outline:none;box-shadow:0 0 0 3px rg
    the generic inline rule would collapse their line boxes. The .wc-row
    and .wc-foot masks are inline spans, covered by the generic rule. */
 [data-bal-mask]{display:none}
+/* Baseline fix (2026-12-13): the wallet-card balance mask also carries
+   .wc-amount, which sets display:block later in this file — at equal
+   (0,1,0) specificity the later rule wins and the mask showed as a dots
+   row at baseline. This (0,2,0) rule keeps it hidden; the (0,3,0)
+   body.bal-hidden rule below still wins when the eye is clicked. */
+.wc-amount[data-bal-mask]{display:none}
 body.bal-hidden [data-bal-amt]{display:none}
 body.bal-hidden [data-bal-mask]{display:inline}
 body.bal-hidden .wc-amount[data-bal-mask]{display:block}

@@ -133,6 +133,11 @@ class EyeToggleScopeTest extends TestCase
         $css = file_get_contents(public_path('css/trendstar.css'));
 
         $this->assertStringContainsString('[data-bal-mask]{display:none}', $css);
+        // Baseline fix (2026-12-13): without this (0,2,0) rule the
+        // wallet-card balance mask — which also carries .wc-amount, set
+        // display:block later in the file — showed as a dots row at
+        // baseline. The (0,3,0) hidden-state rule below still wins on click.
+        $this->assertStringContainsString('.wc-amount[data-bal-mask]{display:none}', $css);
         $this->assertStringContainsString('body.bal-hidden [data-bal-amt]{display:none}', $css);
         $this->assertStringContainsString('body.bal-hidden [data-bal-mask]{display:inline}', $css);
         $this->assertStringContainsString('body.bal-hidden .wc-amount[data-bal-mask]{display:block}', $css);
