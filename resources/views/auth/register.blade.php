@@ -32,7 +32,7 @@
                 @error('phone')<div class="ferr">{{ $message }}</div>@enderror
             </div>
             <div class="fld">
-                <label for="source">Where did you hear about TrendStar?</label>
+                <label for="source">Where did you hear about TrendStar? <span aria-hidden="true" style="color:var(--bad)">*</span></label>
                 <select class="inp" id="source" name="source" required>
                     <option value="">Choose one</option>
                     <option value="friend" @selected(old('source') === 'friend')>A friend told me</option>

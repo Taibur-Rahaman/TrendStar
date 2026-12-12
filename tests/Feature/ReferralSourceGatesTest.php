@@ -122,6 +122,20 @@ class ReferralSourceGatesTest extends TestCase
         $this->get('/register')->assertOk()->assertSee('Where did you hear about TrendStar?');
     }
 
+    public function test_register_page_marks_the_source_field_as_required(): void
+    {
+        $response = $this->get('/register')->assertOk();
+
+        // The select itself carries the required attribute (native
+        // validation is off via the form's novalidate; the server
+        // still enforces it — see test_register_without_source_is_rejected...).
+        $response->assertSee('<select class="inp" id="source" name="source" required>', false);
+
+        // ... and the label shows the visible asterisk marker, matching
+        // the required fields elsewhere on the form.
+        $response->assertSee('<label for="source">Where did you hear about TrendStar? <span aria-hidden="true" style="color:var(--bad)">*</span></label>', false);
+    }
+
     // -- First deal: brand hires ----------------------------------------
 
     private function hirePair(): array
