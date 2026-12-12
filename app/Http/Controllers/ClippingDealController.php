@@ -16,6 +16,26 @@ class ClippingDealController extends Controller
 {
     public function __construct(private readonly ClippingDealService $service) {}
 
+    /**
+     * The signed-in user's own clipping deals (newest first) — the brand
+     * and the hired creator on each deal both see it; anyone else sees an
+     * empty list, never another party's deal.
+     */
+    public function index(): View
+    {
+        $user = request()->user();
+
+        $deals = Deal::where('source', 'clipping')
+            ->where(fn ($query) => $query
+                ->where('brand_user_id', $user->id)
+                ->orWhere('creator_user_id', $user->id))
+            ->with(['clippingDeal', 'campaign', 'brand', 'creator'])
+            ->latest()
+            ->get();
+
+        return view('clipping.deals.index', ['deals' => $deals]);
+    }
+
     /** Bio-verified creators only — the service enforces the verification check. */
     public function apply(Campaign $campaign): RedirectResponse
     {

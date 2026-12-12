@@ -119,6 +119,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/sponsor/matches', [SponsorMatchController::class, 'index'])->name('sponsor.matches');
 
     // Clipping pay-per-view
+    // The two list routes live here (auth-only) while create/show stay
+    // public above: GET /clipping/campaigns is a different URI from
+    // /clipping/campaigns/create, so it is never swallowed by the show
+    // route — but keep the create route declared before {campaign} anyway.
+    Route::get('/clipping/campaigns', [ClippingCampaignController::class, 'index'])->name('clipping.campaigns.index');
+    Route::get('/clipping/deals', [ClippingDealController::class, 'index'])->name('clipping.deals.index');
     Route::post('/clipping/campaigns', [ClippingCampaignController::class, 'store'])->name('clipping.campaigns.store');
     Route::post('/clipping/campaigns/{campaign}/apply', [ClippingDealController::class, 'apply'])->name('clipping.campaigns.apply');
     Route::post('/clipping/campaigns/{campaign}/applications/{application}/hire', [ClippingDealController::class, 'hire'])->middleware('source-answered:first_deal')->name('clipping.applications.hire');

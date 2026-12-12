@@ -7,11 +7,30 @@ use App\Domain\Clipping\RateFloorResolver;
 use App\Http\Requests\StoreClippingCampaignRequest;
 use App\Models\Campaign;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
 class ClippingCampaignController extends Controller
 {
     public function __construct(private readonly ClippingDealService $service) {}
+
+    /**
+     * The signed-in brand's own clipping campaigns (newest first).
+     * Brand mode only — the same rule as posting a campaign
+     * (CampaignPolicy::create); a creator has no campaigns to list here.
+     */
+    public function index(): View
+    {
+        Gate::authorize('create', Campaign::class);
+
+        $campaigns = request()->user()->campaigns()
+            ->where('is_clipping', true)
+            ->withCount('applications')
+            ->latest()
+            ->get();
+
+        return view('clipping.campaigns.index', ['campaigns' => $campaigns]);
+    }
 
     public function create(): View
     {
