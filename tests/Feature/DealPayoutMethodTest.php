@@ -86,6 +86,9 @@ class DealPayoutMethodTest extends TestCase
         // the fixture moves the deal to in_hold (work progressed) first.
         $deal->forceFill(['status' => 'in_hold'])->save();
 
+        // The receipt-confirm route sits behind the deal-close gate.
+        $this->answerSource($creator, 'deal_close');
+
         $this->actingAs($creator)->post(route('deals.payout.confirm', $deal))->assertRedirect(route('deals.payout', $deal));
 
         $this->assertSame('paid_out', $deal->fresh()->status);

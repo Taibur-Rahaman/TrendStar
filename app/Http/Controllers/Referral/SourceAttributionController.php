@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Referral;
 use App\Domain\Referral\SourceAttributionService;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\SourceAttributionRequest;
+use App\Models\Deal;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,6 +24,7 @@ class SourceAttributionController extends Controller
         return view('referral.source-form', [
             'context' => $context,
             'otherUserId' => $request->query('other_user_id'),
+            'dealId' => $request->query('deal_id'),
             'next' => $request->query('next'),
         ]);
     }
@@ -38,7 +40,23 @@ class SourceAttributionController extends Controller
             $other = User::find($data['other_user_id']);
 
             if ($other !== null) {
-                $pairKey = SourceAttributionService::pairKey($user, $other);
+                $deal = null;
+
+                // The first-chat gate is per pair per deal: scope the
+                // stored key to the deal, but only when both people are
+                // actually parties to it. Anything else stays per pair.
+                if (! empty($data['deal_id'])) {
+                    $candidate = Deal::find($data['deal_id']);
+
+                    if ($candidate !== null
+                        && in_array((int) $user->id, [(int) $candidate->brand_user_id, (int) $candidate->creator_user_id], true)
+                        && in_array((int) $other->id, [(int) $candidate->brand_user_id, (int) $candidate->creator_user_id], true)
+                    ) {
+                        $deal = $candidate;
+                    }
+                }
+
+                $pairKey = SourceAttributionService::pairKey($user, $other, $deal);
             }
         }
 

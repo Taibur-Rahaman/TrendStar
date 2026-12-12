@@ -139,6 +139,8 @@ class ClippingFlowTest extends TestCase
         // Verified creator applies; brand hires, funds; creator posts.
         $this->actingAs($creator)->post("/clipping/campaigns/{$campaign->id}/apply")->assertRedirect();
         $application = $campaign->applications()->firstOrFail();
+        // The clipping hire route sits behind the first-deal gate.
+        $this->answerSource($brand, 'first_deal');
         $this->actingAs($brand)->post("/clipping/campaigns/{$campaign->id}/applications/{$application->id}/hire")->assertRedirect();
 
         $deal = Deal::where('source', 'clipping')->firstOrFail();
@@ -147,6 +149,8 @@ class ClippingFlowTest extends TestCase
         $this->actingAs($brand)->post("/clipping/deals/{$deal->id}/fund")->assertRedirect();
         $this->assertSame('funded', $deal->fresh()->status);
 
+        // The post-link route sits behind the first-deal gate too.
+        $this->answerSource($creator, 'first_deal');
         $this->actingAs($creator)->post("/clipping/deals/{$deal->id}/post-link", ['post_url' => 'https://example.com/post/1'])->assertRedirect();
         $this->assertSame('posted', $deal->fresh()->status);
 
@@ -305,10 +309,14 @@ class ClippingFlowTest extends TestCase
 
         $this->actingAs($creator)->post("/clipping/campaigns/{$campaign->id}/apply")->assertRedirect();
         $application = $campaign->applications()->firstOrFail();
+        // The clipping hire route sits behind the first-deal gate.
+        $this->answerSource($brand, 'first_deal');
         $this->actingAs($brand)->post("/clipping/campaigns/{$campaign->id}/applications/{$application->id}/hire")->assertRedirect();
 
         $deal = Deal::where('source', 'clipping')->firstOrFail();
         $this->actingAs($brand)->post("/clipping/deals/{$deal->id}/fund")->assertRedirect();
+        // The post-link route sits behind the first-deal gate too.
+        $this->answerSource($creator, 'first_deal');
         $this->actingAs($creator)->post("/clipping/deals/{$deal->id}/post-link", ['post_url' => 'https://example.com/post/1'])->assertRedirect();
 
         return [$brand, $deal->fresh()];

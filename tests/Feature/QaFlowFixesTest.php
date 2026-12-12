@@ -190,6 +190,9 @@ class QaFlowFixesTest extends TestCase
             ->assertSee('50/50')
             ->assertSee('Whitelisting');
 
+        // The hire route sits behind the first-deal gate.
+        $this->answerSource($brand, 'first_deal');
+
         $this->actingAs($brand)->post(
             "/campaigns/{$campaign->id}/applications/{$application->id}/hire",
             [
@@ -217,6 +220,9 @@ class QaFlowFixesTest extends TestCase
         $creator = $this->makeUser('Creator', 'c@example.com', Mode::Creator);
         $campaign = $this->makeCampaign($brand);
         $application = $this->applyTo($creator, $campaign, 5000);
+
+        // Answer first, so the hire reaches validation instead of the gate.
+        $this->answerSource($brand, 'first_deal');
 
         $this->actingAs($brand)->post(
             "/campaigns/{$campaign->id}/applications/{$application->id}/hire",

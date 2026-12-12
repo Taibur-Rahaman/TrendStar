@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Domain\Referral\ReferralLedgerService;
+use App\Domain\Referral\SourceAttributionService;
 use App\Enums\Mode;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterRequest;
@@ -32,6 +33,15 @@ class RegisterController extends Controller
             'phone' => $data['phone'] ?? null,
             'password' => $data['password'],
             'active_mode' => $data['intent'],
+        ]);
+
+        // The "Where did you hear?" answer is mandatory at signup: store
+        // it once, neutrally. Nothing here matches a referrer, pays
+        // anyone, or touches money — it is only the stored answer.
+        app(SourceAttributionService::class)->record($user, SourceAttributionService::CONTEXT_SIGNUP, [
+            'source' => $data['source'],
+            'friend_name' => $data['friend_name'] ?? null,
+            'friend_phone' => $data['friend_phone'] ?? null,
         ]);
 
         // Brief 8c: keep the invite code the visitor arrived with, so the

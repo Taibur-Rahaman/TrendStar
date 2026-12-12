@@ -94,7 +94,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/deals/{deal}/promo-code', [TriplePayController::class, 'applyPromoCode'])->name('deals.promo-code.store');
     Route::post('/deals/{deal}/whitelisting', [WhitelistingController::class, 'store'])->name('deals.whitelisting.store');
     Route::post('/whitelisting/{license}/activate', [WhitelistingController::class, 'activate'])->name('whitelisting.activate');
-    Route::post('/campaigns/{campaign}/bulk-hire', [BulkHireController::class, 'store'])->name('campaigns.bulk-hire.store');
+    // "Where did you hear?" gates (source-answered): the first-deal gate
+    // sits on every route that creates a deal (brand hires) and on the
+    // creator's first substantive action on a deal (first draft, first
+    // clipping post link). The deal-close gate sits on the two receipt
+    // confirmations that close a deal as paid_out. The first-chat gate
+    // sits on the deal chat routes, per pair per deal.
+    Route::post('/campaigns/{campaign}/bulk-hire', [BulkHireController::class, 'store'])->middleware('source-answered:first_deal')->name('campaigns.bulk-hire.store');
     Route::post('/retainers', [RetainerController::class, 'store'])->name('retainers.store');
     Route::post('/retainers/{retainer}/bill', [RetainerController::class, 'bill'])->name('retainers.bill');
     Route::post('/deals/{deal}/deliverables', [DealDeliverableController::class, 'store'])->name('deals.deliverables.store');
@@ -115,10 +121,10 @@ Route::middleware('auth')->group(function () {
     // Clipping pay-per-view
     Route::post('/clipping/campaigns', [ClippingCampaignController::class, 'store'])->name('clipping.campaigns.store');
     Route::post('/clipping/campaigns/{campaign}/apply', [ClippingDealController::class, 'apply'])->name('clipping.campaigns.apply');
-    Route::post('/clipping/campaigns/{campaign}/applications/{application}/hire', [ClippingDealController::class, 'hire'])->name('clipping.applications.hire');
+    Route::post('/clipping/campaigns/{campaign}/applications/{application}/hire', [ClippingDealController::class, 'hire'])->middleware('source-answered:first_deal')->name('clipping.applications.hire');
     Route::get('/clipping/deals/{deal}', [ClippingDealController::class, 'show'])->name('clipping.deals.show');
     Route::post('/clipping/deals/{deal}/fund', [ClippingDealController::class, 'fund'])->name('clipping.deals.fund');
-    Route::post('/clipping/deals/{deal}/post-link', [ClippingDealController::class, 'submitPostLink'])->name('clipping.deals.post-link');
+    Route::post('/clipping/deals/{deal}/post-link', [ClippingDealController::class, 'submitPostLink'])->middleware('source-answered:first_deal')->name('clipping.deals.post-link');
     Route::post('/clipping/deals/{clipping}/snapshots', [ClippingSnapshotController::class, 'store'])->name('clipping.snapshots.store');
 
     // UGC Library
@@ -130,7 +136,7 @@ Route::middleware('auth')->group(function () {
     Route::post('/campaigns', [CampaignPostController::class, 'store'])->name('campaigns.store');
     Route::post('/campaigns/{campaign}/applications/{application}/shortlist', [CampaignApplicationController::class, 'shortlist'])->name('campaigns.applications.shortlist');
     Route::post('/campaigns/{campaign}/applications/{application}/reject', [CampaignApplicationController::class, 'reject'])->name('campaigns.applications.reject');
-    Route::post('/campaigns/{campaign}/applications/{application}/hire', [CampaignApplicationController::class, 'hire'])->name('campaigns.applications.hire');
+    Route::post('/campaigns/{campaign}/applications/{application}/hire', [CampaignApplicationController::class, 'hire'])->middleware('source-answered:first_deal')->name('campaigns.applications.hire');
 
     // Connected social accounts (Lane K): optional, read-only OAuth.
     Route::get('/social-accounts', [SocialAccountController::class, 'index'])->name('social-accounts.index');
@@ -140,7 +146,7 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/deals/{deal}', [DealController::class, 'show'])->name('deals.show');
     Route::post('/deals/{deal}/fund', [DealController::class, 'fund'])->name('deals.fund');
-    Route::post('/deals/{deal}/draft', [DealDraftController::class, 'store'])->name('deals.draft.store');
+    Route::post('/deals/{deal}/draft', [DealDraftController::class, 'store'])->middleware('source-answered:first_deal')->name('deals.draft.store');
     Route::post('/deals/{deal}/draft/review', [DealDraftController::class, 'review'])->name('deals.draft.review');
     Route::post('/deals/{deal}/final-link', [DealDraftController::class, 'finalLink'])->name('deals.final-link');
     Route::get('/deals/{deal}/payout', [DealPayoutController::class, 'show'])->name('deals.payout');
@@ -150,12 +156,12 @@ Route::middleware('auth')->group(function () {
     // per-payout escrow route is renamed deals.payouts.confirm (its URI has
     // /payouts/{payout}/) — no C test uses the old name (they use literal URIs).
     Route::patch('/deals/{deal}/payout', [DealPayoutController::class, 'update'])->name('deals.payout.update');
-    Route::post('/deals/{deal}/payout/confirm', [DealPayoutController::class, 'confirmReceipt'])->name('deals.payout.confirm');
-    Route::post('/deals/{deal}/payouts/{payout}/confirm', [DealPayoutController::class, 'confirm'])->name('deals.payouts.confirm');
+    Route::post('/deals/{deal}/payout/confirm', [DealPayoutController::class, 'confirmReceipt'])->middleware('source-answered:deal_close')->name('deals.payout.confirm');
+    Route::post('/deals/{deal}/payouts/{payout}/confirm', [DealPayoutController::class, 'confirm'])->middleware('source-answered:deal_close')->name('deals.payouts.confirm');
     Route::post('/deals/{deal}/reviews', [ReviewController::class, 'store'])->name('deals.reviews.store');
-    Route::get('/chat/{conversation}', [DealChatController::class, 'show'])->name('deals.chat');
-    Route::post('/chat/{conversation}/messages', [DealChatController::class, 'store'])->name('deals.chat.messages');
-    Route::post('/chat/{conversation}/messages/{message}/report', [DealChatController::class, 'report'])->name('deals.chat.report');
+    Route::get('/chat/{conversation}', [DealChatController::class, 'show'])->middleware('source-answered:first_chat')->name('deals.chat');
+    Route::post('/chat/{conversation}/messages', [DealChatController::class, 'store'])->middleware('source-answered:first_chat')->name('deals.chat.messages');
+    Route::post('/chat/{conversation}/messages/{message}/report', [DealChatController::class, 'report'])->middleware('source-answered:first_chat')->name('deals.chat.report');
 
     // Brand CRM + disputes (Lane D)
     Route::prefix('brand')->name('brand.')->group(function () {

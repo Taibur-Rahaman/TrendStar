@@ -23,6 +23,9 @@ class DraftReviewTest extends TestCase
         $creator = $this->makeUser('Creator', 'c@example.com', Mode::Creator);
         $deal = $this->fundedDeal($brand, $creator, 10000);
 
+        // The draft route sits behind the first-deal gate.
+        $this->answerSource($creator, 'first_deal');
+
         return [$brand, $creator, $deal];
     }
 
@@ -152,6 +155,10 @@ class DraftReviewTest extends TestCase
     {
         [$brand, $creator, $deal] = $this->fundedPair();
         $stranger = $this->makeUser('Stranger', 's@example.com', Mode::Creator);
+
+        // Answer first, so the request reaches the authorization check
+        // instead of the first-deal gate.
+        $this->answerSource($stranger, 'first_deal');
 
         Storage::fake('local');
         $this->actingAs($stranger)->post("/deals/{$deal->id}/draft", [

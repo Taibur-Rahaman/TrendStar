@@ -17,6 +17,10 @@ class DealChatTest extends TestCase
         $creator = $this->makeUser('Creator', 'c@example.com', Mode::Creator);
         $deal = $this->fundedDeal($brand, $creator);
 
+        // The chat routes sit behind the first-chat gate, per pair per deal.
+        $this->answerSource($creator, 'first_chat', $brand, $deal);
+        $this->answerSource($brand, 'first_chat', $creator, $deal);
+
         return [$brand, $creator, $deal, $deal->conversation];
     }
 

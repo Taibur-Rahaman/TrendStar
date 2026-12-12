@@ -32,6 +32,31 @@
                 @error('phone')<div class="ferr">{{ $message }}</div>@enderror
             </div>
             <div class="fld">
+                <label for="source">Where did you hear about TrendStar?</label>
+                <select class="inp" id="source" name="source" required>
+                    <option value="">Choose one</option>
+                    <option value="friend" @selected(old('source') === 'friend')>A friend told me</option>
+                    <option value="facebook" @selected(old('source') === 'facebook')>Facebook</option>
+                    <option value="instagram" @selected(old('source') === 'instagram')>Instagram</option>
+                    <option value="google" @selected(old('source') === 'google')>Google search</option>
+                    <option value="youtube" @selected(old('source') === 'youtube')>YouTube</option>
+                    <option value="other" @selected(old('source') === 'other')>Somewhere else</option>
+                </select>
+                <div class="xs mute" style="margin-top:6px">Your answer is kept private and is never shown to anyone else.</div>
+                @error('source')<div class="ferr">{{ $message }}</div>@enderror
+            </div>
+            <div class="fld">
+                <label for="friend_name">Friend&rsquo;s name (if a friend told you)</label>
+                <input class="inp" id="friend_name" name="friend_name" value="{{ old('friend_name') }}" autocomplete="off">
+                @error('friend_name')<div class="ferr">{{ $message }}</div>@enderror
+            </div>
+            <div class="fld">
+                <label for="friend_phone">Friend&rsquo;s phone (if you know it)</label>
+                <input class="inp" id="friend_phone" type="tel" name="friend_phone" value="{{ old('friend_phone') }}" autocomplete="off">
+                <div class="xs mute" style="margin-top:6px">Stored scrambled, never shown.</div>
+                @error('friend_phone')<div class="ferr">{{ $message }}</div>@enderror
+            </div>
+            <div class="fld">
                 <label for="password">Password</label>
                 <input class="inp" id="password" type="password" name="password" autocomplete="new-password" required>
                 <div class="xs mute" style="margin-top:6px">At least 8 characters, with letters and numbers.</div>

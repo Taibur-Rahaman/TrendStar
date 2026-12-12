@@ -19,6 +19,9 @@ class ShortlistHireTest extends TestCase
         $campaign = $this->makeCampaign($brand);
         $application = $this->applyTo($creator, $campaign, 5000);
 
+        // The hire route sits behind the first-deal gate.
+        $this->answerSource($brand, 'first_deal');
+
         return [$brand, $creator, $campaign, $application];
     }
 

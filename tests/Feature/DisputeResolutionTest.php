@@ -27,6 +27,9 @@ class DisputeResolutionTest extends TestCase
         $creator = $this->makeUser('Creator', 'c-'.uniqid().'@example.com', Mode::Creator);
         $deal = $this->approvedDeal($brand, $creator, 10000);
 
+        // The payout-confirm routes sit behind the deal-close gate.
+        $this->answerSource($creator, 'deal_close');
+
         return [$brand, $creator, $deal];
     }
 

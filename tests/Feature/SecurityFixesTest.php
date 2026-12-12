@@ -169,6 +169,9 @@ class SecurityFixesTest extends TestCase
         [$brand, $creator] = [$this->makeUser('Brand', 'b@example.com', Mode::Brand), $this->makeUser('Creator', 'c@example.com', Mode::Creator)];
         $deal = $this->hireDeal($this->applyTo($creator, $this->makeCampaign($brand)));
 
+        // The receipt-confirm route sits behind the deal-close gate.
+        $this->answerSource($creator, 'deal_close');
+
         // A fresh awaiting_escrow deal has done no work — it cannot close.
         $this->actingAs($brand)->patch(route('deals.payout.update', $deal), $this->p2pPayload())->assertRedirect(route('deals.payout', $deal));
         $this->actingAs($creator)->post(route('deals.payout.confirm', $deal))->assertSessionHasErrors('payout');
@@ -184,6 +187,7 @@ class SecurityFixesTest extends TestCase
     {
         [$brand, $creator] = [$this->makeUser('Brand', 'b@example.com', Mode::Brand), $this->makeUser('Creator', 'c@example.com', Mode::Creator)];
         $deal = $this->hireDeal($this->applyTo($creator, $this->makeCampaign($brand)));
+        $this->answerSource($creator, 'deal_close');
         app(DealPayoutService::class)->selectMethod($deal, PayoutMethod::P2p, 'wise', ['account_reference' => 'WISE-1']);
         $deal = app(EscrowService::class)->fund($deal);
 
@@ -196,6 +200,7 @@ class SecurityFixesTest extends TestCase
     {
         [$brand, $creator] = [$this->makeUser('Brand', 'b@example.com', Mode::Brand), $this->makeUser('Creator', 'c@example.com', Mode::Creator)];
         $deal = $this->hireDeal($this->applyTo($creator, $this->makeCampaign($brand)));
+        $this->answerSource($creator, 'deal_close');
         app(DealPayoutService::class)->selectMethod($deal, PayoutMethod::P2p, 'wise', ['account_reference' => 'WISE-1']);
         $deal = app(EscrowService::class)->fund($deal);
         app(DraftService::class)->submitDraft($deal, "deals/{$deal->id}/drafts/draft.mp4", 'Draft is ready.');
@@ -241,6 +246,8 @@ class SecurityFixesTest extends TestCase
 
         $this->actingAs($creator)->post("/clipping/campaigns/{$campaign->id}/apply")->assertRedirect();
         $application = $campaign->applications()->firstOrFail();
+        // The clipping hire route sits behind the first-deal gate.
+        $this->answerSource($brand, 'first_deal');
         $this->actingAs($brand)->post("/clipping/campaigns/{$campaign->id}/applications/{$application->id}/hire")->assertRedirect();
 
         $deal = Deal::where('source', 'clipping')->firstOrFail();
@@ -402,6 +409,10 @@ class SecurityFixesTest extends TestCase
         $brand = $this->makeUser('Brand'.$suffix, "b{$suffix}@example.com", Mode::Brand);
         $creator = $this->makeUser('Creator'.$suffix, "c{$suffix}@example.com", Mode::Creator);
         $deal = $this->fundedDeal($brand, $creator);
+
+        // The chat routes sit behind the first-chat gate, per pair per deal.
+        $this->answerSource($creator, 'first_chat', $brand, $deal);
+        $this->answerSource($brand, 'first_chat', $creator, $deal);
 
         return [$brand, $creator, $deal, $deal->conversation];
     }

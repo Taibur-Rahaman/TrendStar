@@ -22,6 +22,7 @@ class SourceAttributionRequest extends FormRequest
             'friend_name' => ['nullable', 'string', 'max:120'],
             'friend_phone' => ['nullable', 'string', 'max:32'],
             'other_user_id' => ['nullable', 'integer', 'exists:users,id'],
+            'deal_id' => ['nullable', 'integer', 'exists:deals,id'],
             'notes' => ['nullable', 'string', 'max:500'],
             'next' => ['nullable', 'string', 'max:500'],
         ];

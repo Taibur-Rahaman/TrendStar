@@ -19,6 +19,7 @@ class AuthTest extends TestCase
             'password' => 'secret123A',
             'password_confirmation' => 'secret123A',
             'intent' => 'brand',
+            'source' => 'google',
         ])->assertRedirect('/dashboard');
 
         $user = User::firstOrFail();

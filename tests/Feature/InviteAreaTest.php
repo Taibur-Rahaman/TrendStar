@@ -77,7 +77,7 @@ class InviteAreaTest extends TestCase
 
         $this->post('/register', [
             'name' => 'New Brand', 'email' => 'newbrand@example.com', 'password' => 'secret123A',
-            'password_confirmation' => 'secret123A', 'intent' => 'brand',
+            'password_confirmation' => 'secret123A', 'intent' => 'brand', 'source' => 'facebook',
         ])->assertRedirect(route('dashboard'));
 
         $user = User::query()->where('email', 'newbrand@example.com')->sole();

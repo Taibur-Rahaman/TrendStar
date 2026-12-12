@@ -18,6 +18,9 @@ class PayoutTest extends TestCase
         $creator = $this->makeUser('Creator', 'c@example.com', Mode::Creator);
         $deal = $this->approvedDeal($brand, $creator, 10000);
 
+        // The payout-confirm routes sit behind the deal-close gate.
+        $this->answerSource($creator, 'deal_close');
+
         return [$brand, $creator, $deal];
     }
 
@@ -98,6 +101,9 @@ class PayoutTest extends TestCase
 
         $this->travelTo(now()->addDays(8));
         app(EscrowService::class)->releaseDue();
+
+        // The payout-confirm routes sit behind the deal-close gate.
+        $this->answerSource($creator, 'deal_close');
 
         $this->actingAs($creator)->post("/deals/{$deal->id}/payouts/{$deal->payouts[0]->id}/confirm")->assertRedirect();
         $this->assertNotSame('paid_out', $deal->fresh()->status);

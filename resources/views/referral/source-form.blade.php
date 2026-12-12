@@ -12,6 +12,7 @@
             @csrf
             <input type="hidden" name="context" value="{{ $context }}">
             @if ($otherUserId)<input type="hidden" name="other_user_id" value="{{ $otherUserId }}">@endif
+            @if ($dealId)<input type="hidden" name="deal_id" value="{{ $dealId }}">@endif
             @if ($next)<input type="hidden" name="next" value="{{ $next }}">@endif
 
             <label class="lbl" for="source">How did you hear about us?</label>
