@@ -146,8 +146,8 @@ class DashboardCosmeticTest extends TestCase
             '<span class="wc-chip"',
             '<span class="wc-balance">',
             '<span class="wc-lbl">Available balance</span>',
-            '<span class="wc-amount num">BDT 0</span>',
-            '<span class="wc-foot"><span>Brand</span> <span>Escrow BDT 10,000</span></span>',
+            '<span class="wc-amount num" data-bal-amt>BDT 0</span>',
+            '<span class="wc-foot"><span>Brand</span> <span>Escrow <span data-bal-amt>BDT 10,000</span><span data-bal-mask aria-hidden="true">••••••</span></span></span>',
         ]);
 
         // Creator: same structure, CREATOR badge, both totals BDT 0.
@@ -158,8 +158,8 @@ class DashboardCosmeticTest extends TestCase
             '<span class="wc-chip"',
             '<span class="wc-balance">',
             '<span class="wc-lbl">Available balance</span>',
-            '<span class="wc-amount num">BDT 0</span>',
-            '<span class="wc-foot"><span>Creator</span> <span>Escrow BDT 0</span></span>',
+            '<span class="wc-amount num" data-bal-amt>BDT 0</span>',
+            '<span class="wc-foot"><span>Creator</span> <span>Escrow <span data-bal-amt>BDT 0</span><span data-bal-mask aria-hidden="true">••••••</span></span></span>',
         ]);
     }
 

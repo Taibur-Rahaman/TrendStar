@@ -29,7 +29,9 @@
     {{-- Brand dashboard refine: the four "Right now" figures as stat
          cards in a row (same real data, same links). The tall rows card
          is gone, so the top of the page is a compact strip instead of a
-         card with empty space under it. --}}
+         card with empty space under it. The strip carries its own
+         "Right now" heading (eye-toggle scope fix, 2026-12-13). --}}
+    <div class="sec-title"><h3>Right now</h3></div>
     <div class="stat-row">
         @foreach ($rightNow as $row)
             <a class="stat-card glass" href="{{ $row['href'] }}">
@@ -136,10 +138,10 @@
                     <span class="wc-chip" aria-hidden="true"></span>
                     <span class="wc-balance">
                         <span class="wc-lbl">Available balance</span>
-                        <span class="wc-amount num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span>
+                        <span class="wc-amount num" data-bal-amt>{{ \App\Support\Money::format($walletTotals['ready']) }}</span><span class="wc-amount num" data-bal-mask aria-hidden="true">••••••</span>
                     </span>
                 </span>
-                <span class="wc-foot"><span>{{ $user->name }}</span> <span>Escrow {{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></span>
+                <span class="wc-foot"><span>{{ $user->name }}</span> <span>Escrow <span data-bal-amt>{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span><span data-bal-mask aria-hidden="true">••••••</span></span></span>
             </a>
 
             {{-- Dashboard UI redesign: wallet breakdown. No top-up flow
@@ -149,10 +151,10 @@
             <section class="glass panel dash-card">
                 <div class="sec-title"><h3>Wallet</h3><a class="btn gh sm" href="{{ route('wallet.index') }}">View wallet</a></div>
                 <div class="wc-rows">
-                    <div class="wc-row"><span>Ready to pay out</span> <span class="num">{{ \App\Support\Money::format($walletTotals['ready']) }}</span></div>
-                    <div class="wc-row"><span>In {{ config('trendstar.payout_hold_days') }}-day hold</span> <span class="num">{{ \App\Support\Money::format($walletTotals['in_hold']) }}</span></div>
-                    <div class="wc-row"><span>Paid out</span> <span class="num">{{ \App\Support\Money::format($walletTotals['paid']) }}</span></div>
-                    <div class="wc-row"><span>Held in escrow</span> <span class="num">{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span></div>
+                    <div class="wc-row"><span>Ready to pay out</span> <span class="num" data-bal-amt>{{ \App\Support\Money::format($walletTotals['ready']) }}</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>
+                    <div class="wc-row"><span>In {{ config('trendstar.payout_hold_days') }}-day hold</span> <span class="num" data-bal-amt>{{ \App\Support\Money::format($walletTotals['in_hold']) }}</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>
+                    <div class="wc-row"><span>Paid out</span> <span class="num" data-bal-amt>{{ \App\Support\Money::format($walletTotals['paid']) }}</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>
+                    <div class="wc-row"><span>Held in escrow</span> <span class="num" data-bal-amt>{{ \App\Support\Money::format($walletTotals['escrow_held']) }}</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>
                 </div>
             </section>
 

@@ -175,6 +175,11 @@
             if (!card || !btn) return;
             btn.addEventListener('click', () => {
                 const hidden = card.classList.toggle('bal-hidden');
+                // The eye also hides every other balance amount on the
+                // page (dashboard wallet card, wallet breakdown, /wallet
+                // KPI cards) — they carry amount/mask pairs styled by
+                // the body.bal-hidden rules in trendstar.css.
+                document.body.classList.toggle('bal-hidden', hidden);
                 btn.setAttribute('aria-pressed', hidden ? 'true' : 'false');
             });
         })();

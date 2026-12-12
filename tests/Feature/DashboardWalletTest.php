@@ -89,7 +89,7 @@ class DashboardWalletTest extends TestCase
         // ready yet, escrow is the brand's, so both read BDT 0.
         $this->assertStringContainsString('>CREATOR<', $html);
         $this->assertStringContainsString('Available balance', $html);
-        $this->assertStringContainsString('Escrow BDT 0', $html);
+        $this->assertStringContainsString('Escrow <span data-bal-amt>BDT 0</span>', $html);
         $this->assertStringContainsString('href="'.route('wallet.index').'"', $html);
     }
 
@@ -111,7 +111,7 @@ class DashboardWalletTest extends TestCase
 
         $this->assertStringContainsString('>BRAND<', $html);
         $this->assertStringContainsString('Available balance', $html);
-        $this->assertStringContainsString('Escrow BDT 10,000', $html);
+        $this->assertStringContainsString('Escrow <span data-bal-amt>BDT 10,000</span>', $html);
         $this->assertStringContainsString('href="'.route('wallet.index').'"', $html);
     }
 
@@ -131,10 +131,10 @@ class DashboardWalletTest extends TestCase
         $section = $this->walletBreakdownSection($html);
         $this->assertSame(4, substr_count($section, 'class="wc-row"'));
         $this->assertOrdered($section, [
-            '<div class="wc-row"><span>Ready to pay out</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>In 7-day hold</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>Paid out</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>Held in escrow</span> <span class="num">BDT 10,000</span></div>',
+            '<div class="wc-row"><span>Ready to pay out</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>In 7-day hold</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>Paid out</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>Held in escrow</span> <span class="num" data-bal-amt>BDT 10,000</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
         ]);
         $this->assertStringContainsString('View wallet', $html);
 
@@ -143,10 +143,10 @@ class DashboardWalletTest extends TestCase
         $section = $this->walletBreakdownSection($this->dashboardHtml($creator));
         $this->assertSame(4, substr_count($section, 'class="wc-row"'));
         $this->assertOrdered($section, [
-            '<div class="wc-row"><span>Ready to pay out</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>In 7-day hold</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>Paid out</span> <span class="num">BDT 0</span></div>',
-            '<div class="wc-row"><span>Held in escrow</span> <span class="num">BDT 0</span></div>',
+            '<div class="wc-row"><span>Ready to pay out</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>In 7-day hold</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>Paid out</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
+            '<div class="wc-row"><span>Held in escrow</span> <span class="num" data-bal-amt>BDT 0</span><span class="num" data-bal-mask aria-hidden="true">••••••</span></div>',
         ]);
     }
 
@@ -230,8 +230,8 @@ class DashboardWalletTest extends TestCase
             '<span class="wc-top"><span>TrendStar Wallet</span> <span class="wc-badge">BRAND</span></span>',
             '<span class="wc-chip"',
             '<span class="wc-lbl">Available balance</span>',
-            '<span class="wc-amount num">BDT 0</span>',
-            '<span class="wc-foot"><span>Brand</span> <span>Escrow BDT 10,000</span></span>',
+            '<span class="wc-amount num" data-bal-amt>BDT 0</span>',
+            '<span class="wc-foot"><span>Brand</span> <span>Escrow <span data-bal-amt>BDT 10,000</span><span data-bal-mask aria-hidden="true">••••••</span></span></span>',
         ]);
     }
 

@@ -1,10 +1,10 @@
 <x-app-shell title="Wallet" active="Wallet">
     <div class="hd"><div><div class="lbl">Money</div><h1 style="margin-top:4px">Wallet</h1></div></div>
     <div class="k4">
-        <div class="glass kpi"><span class="lbl">In {{ config('trendstar.payout_hold_days') }}-day hold</span><div class="v num">{{ \App\Support\Money::format($totals['in_hold']) }}</div><div class="s">Released after the hold ends</div></div>
-        <div class="glass kpi"><span class="lbl">Ready to pay out</span><div class="v num">{{ \App\Support\Money::format($totals['ready']) }}</div><div class="s">Going to your payout method</div></div>
-        <div class="glass kpi"><span class="lbl">Paid out</span><div class="v num">{{ \App\Support\Money::format($totals['paid']) }}</div><div class="s">All time</div></div>
-        <div class="glass kpi"><span class="lbl">Held in escrow (as brand)</span><div class="v num">{{ \App\Support\Money::format($totals['escrow_held']) }}</div><div class="s">Funds you've put into deals</div></div>
+        <div class="glass kpi"><span class="lbl">In {{ config('trendstar.payout_hold_days') }}-day hold</span><div class="v num" data-bal-amt>{{ \App\Support\Money::format($totals['in_hold']) }}</div><div class="v num" data-bal-mask aria-hidden="true">••••••</div><div class="s">Released after the hold ends</div></div>
+        <div class="glass kpi"><span class="lbl">Ready to pay out</span><div class="v num" data-bal-amt>{{ \App\Support\Money::format($totals['ready']) }}</div><div class="v num" data-bal-mask aria-hidden="true">••••••</div><div class="s">Going to your payout method</div></div>
+        <div class="glass kpi"><span class="lbl">Paid out</span><div class="v num" data-bal-amt>{{ \App\Support\Money::format($totals['paid']) }}</div><div class="v num" data-bal-mask aria-hidden="true">••••••</div><div class="s">All time</div></div>
+        <div class="glass kpi"><span class="lbl">Held in escrow (as brand)</span><div class="v num" data-bal-amt>{{ \App\Support\Money::format($totals['escrow_held']) }}</div><div class="v num" data-bal-mask aria-hidden="true">••••••</div><div class="s">Funds you've put into deals</div></div>
     </div>
 
     <section class="glass panel" style="margin-top:16px">

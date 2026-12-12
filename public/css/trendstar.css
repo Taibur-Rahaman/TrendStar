@@ -436,6 +436,20 @@ a.irow:focus-visible,.stretch:focus-visible{outline:none;box-shadow:0 0 0 3px rg
 .bal-card.bal-hidden .bal-eye .ic-eye{display:none}
 .bal-card.bal-hidden .bal-eye .ic-eye-off{display:block}
 
+/* Eye toggle scope: balance amounts outside the top-bar card (dashboard
+   wallet card, wallet breakdown, /wallet KPI cards) carry a
+   [data-bal-amt] / [data-bal-mask] pair. The toggle adds .bal-hidden to
+   <body> as well as to the card, so one click hides every balance amount
+   on the page and a second click restores them. The two block rules are
+   needed because .wc-amount is a block span and .kpi .v is a block div;
+   the generic inline rule would collapse their line boxes. The .wc-row
+   and .wc-foot masks are inline spans, covered by the generic rule. */
+[data-bal-mask]{display:none}
+body.bal-hidden [data-bal-amt]{display:none}
+body.bal-hidden [data-bal-mask]{display:inline}
+body.bal-hidden .wc-amount[data-bal-mask]{display:block}
+body.bal-hidden .kpi .v[data-bal-mask]{display:block}
+
 /* Language pill: links to Settings > Language. It does not switch the UI
    language — Bangla strings do not exist yet (see the Settings note). */
 .lang-pill{flex:none;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line2);background:#fff;font-size:12.5px;font-weight:550;color:var(--mute)}

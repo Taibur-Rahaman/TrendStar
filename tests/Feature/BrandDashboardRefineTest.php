@@ -45,8 +45,9 @@ class BrandDashboardRefineTest extends TestCase
         $this->assertStatCard($html, 'Deals awaiting draft', '1');
         // fundedDeal(10,000 BDT) funds the deal into escrow.
         $this->assertStatCard($html, 'In escrow', 'BDT 10,000');
-        // The old tall "Right now" rows card is gone.
-        $this->assertStringNotContainsString('Right now', $html);
+        // The old tall "Right now" rows card is gone (rn-row), but the
+        // stat strip now carries a "Right now" section heading — the
+        // heading itself is asserted in EyeToggleScopeTest.
         $this->assertStringNotContainsString('rn-row', $html);
     }
 
@@ -64,7 +65,7 @@ class BrandDashboardRefineTest extends TestCase
         $this->assertStringContainsString('TrendStar Wallet', $html);
         $this->assertStringContainsString('>BRAND<', $html);
         $this->assertStringContainsString('Available balance', $html);
-        $this->assertStringContainsString('Escrow BDT 10,000', $html);
+        $this->assertStringContainsString('Escrow <span data-bal-amt>BDT 10,000</span>', $html);
         $this->assertStringContainsString('href="'.route('wallet.index').'"', $html);
 
         // Wallet breakdown below it, same real totals as before.
