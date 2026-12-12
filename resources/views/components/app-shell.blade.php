@@ -9,11 +9,11 @@
         ['dashboard', 'Overview', 'layout-dashboard', 'Dashboard', route('dashboard')],
         ['discover', 'Overview', 'compass', $isBrand ? 'Discover creators' : 'Discover', $isBrand ? route('creators.index') : route('campaigns.index')],
         ['campaigns', 'Overview', 'megaphone', 'Campaigns', route('campaigns.index')],
-        // Clipping: the brand-only campaigns list sits in the Overview group
-        // right after Campaigns; the deals list is for both modes (below).
-        ...($isBrand ? [['clipping-campaigns', 'Overview', 'film', 'Clipping campaigns', route('clipping.campaigns.index')]] : []),
         ['messages', 'Workspace', 'message-square', 'Messages', route('messages.index')],
         ['wallet', 'Workspace', 'wallet', 'Wallet', route('wallet.index')],
+        // Clipping: both lists sit together in the Workspace group — the
+        // brand-only campaigns list next to the deals list (both modes).
+        ...($isBrand ? [['clipping-campaigns', 'Workspace', 'film', 'Clipping campaigns', route('clipping.campaigns.index')]] : []),
         ['clipping-deals', 'Workspace', 'video', 'Clipping deals', route('clipping.deals.index')],
         $isBrand
             ? ['profile', 'Profile', 'briefcase', 'Brand profile', route('brand.profile.edit')]

@@ -31,7 +31,7 @@ class ClippingDealController extends Controller
                 ->orWhere('creator_user_id', $user->id))
             ->with(['clippingDeal', 'campaign', 'brand', 'creator'])
             ->latest()
-            ->get();
+            ->paginate(20);
 
         return view('clipping.deals.index', ['deals' => $deals]);
     }

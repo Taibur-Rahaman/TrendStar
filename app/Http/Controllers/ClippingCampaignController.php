@@ -27,7 +27,7 @@ class ClippingCampaignController extends Controller
             ->where('is_clipping', true)
             ->withCount('applications')
             ->latest()
-            ->get();
+            ->paginate(20);
 
         return view('clipping.campaigns.index', ['campaigns' => $campaigns]);
     }

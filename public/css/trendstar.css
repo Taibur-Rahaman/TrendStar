@@ -365,8 +365,15 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 .ro-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
 .ro-stats>div{padding:14px 16px;border-radius:12px;background:rgba(255,255,255,.7);border:1px solid var(--line)}
 .ro-stats .v{font-size:20px;font-weight:630;letter-spacing:-.03em;margin-top:2px}
-.irow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.irow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);position:relative}
 .irow form{margin:0}
+/* Whole-row links (clipping lists, messages): hover tint + keyboard focus
+   ring, matching the input focus ring. .stretch is the overlay link that
+   makes a whole deals row clickable while the post link above it stays
+   clickable — an <a> cannot be nested inside another <a>. */
+a.irow:hover,.stretch:hover{background:rgba(15,15,20,.03)}
+a.irow:focus-visible,.stretch:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(243,106,29,.15)}
+.stretch{position:absolute;inset:0}
 .thumb{width:64px;aspect-ratio:9/16;border-radius:9px;overflow:hidden;flex:none;position:relative}
 .thumb img{width:100%;height:100%;object-fit:cover}
 .photo-lg{width:96px;height:96px;border-radius:50%;overflow:hidden;flex:none;box-shadow:0 0 0 3px #fff,var(--sh)}
