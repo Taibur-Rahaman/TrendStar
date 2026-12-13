@@ -8,7 +8,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * A monthly plan subscription. Status is "active" or "expired"; cancelling sets cancel_at_period_end and keeps the plan active until ends_at.
+ * A monthly plan subscription. Status is "active", "cancelled" (admin
+ * cancel/refund, ends immediately), or "expired" (period ended, flipped by
+ * trendstar:expire-subscriptions); "past_due" is reserved for dunning and
+ * no code sets it yet. User cancelling sets cancel_at_period_end and keeps
+ * the plan active until ends_at.
  *
  * MERGED (Lane H base + Lane B extras): Lane H drives subscriptions from the
  * config-backed plan enum (plan/starts_at/ends_at/meta); Lane B's plan-table

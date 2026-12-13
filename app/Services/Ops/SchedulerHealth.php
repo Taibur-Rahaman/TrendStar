@@ -54,6 +54,7 @@ class SchedulerHealth
         'payouts:release-due' => 2,
         'trendstar:release-payouts' => 2,
         'trendstar:health-check' => 26,
+        'trendstar:expire-subscriptions' => 26,
     ];
 
     /** Error lines in the last 24h above this count as a spike. */

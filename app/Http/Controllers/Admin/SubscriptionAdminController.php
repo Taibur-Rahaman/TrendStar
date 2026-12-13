@@ -99,9 +99,12 @@ class SubscriptionAdminController extends Controller
     {
         $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:500']]);
 
+        // Only a succeeded charge can be refunded: failed attempts
+        // (status='failed') moved no money and must never be picked here.
         $payment = SubscriptionPayment::query()
             ->where('subscription_id', $subscription->id)
             ->where('gateway', '!=', 'manual_refund')
+            ->where('status', 'succeeded')
             ->latest('id')->first();
 
         if ($payment === null || (int) $payment->amount_minor === 0) {

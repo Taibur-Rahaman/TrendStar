@@ -4,27 +4,27 @@ namespace App\Domain\SmartMatch;
 
 use App\Domain\Subscriptions\SponsorMatchService;
 use App\Domain\Subscriptions\SubscriptionPlan;
-use App\Domain\Subscriptions\SubscriptionService;
 use App\Models\SmartMatchScore;
 use App\Models\User;
 
 /**
- * Nightly Smart Match run: expires ended subscriptions first, then upserts
- * smart_match_scores for every active Sponsor Premium member. Idempotent —
- * rerunning stores the same rows.
+ * Nightly Smart Match run: upserts smart_match_scores for every active
+ * Sponsor Premium member. Idempotent — rerunning stores the same rows.
+ *
+ * Subscription expiry is NOT done here anymore (WS-3 G4): the dedicated
+ * trendstar:expire-subscriptions command runs daily at 01:45 Asia/Dhaka,
+ * before this 02:00 run. Scoring never depended on the status flip —
+ * the sponsor query below already requires ends_at > now.
  */
 final class SmartMatchRunner
 {
     public function __construct(
         private readonly SponsorMatchService $matches,
-        private readonly SubscriptionService $subscriptions,
     ) {}
 
     /** Returns how many scores were stored (inserted or updated). */
     public function run(?User $sponsor = null): int
     {
-        $this->subscriptions->expireEnded();
-
         $sponsors = $sponsor !== null
             ? collect([$sponsor])
             : User::whereHas('subscriptions', fn ($q) => $q

@@ -56,6 +56,9 @@ class SchedulerInventoryTest extends TestCase
             'payouts:release-due' => '0 * * * *',
             'trendstar:release-payouts' => '0 * * * *',
             'trendstar:health-check' => '0 3 * * *',
+            // WS-3 G4: subscription expiry owns its daily slot (01:45
+            // Asia/Dhaka, before the 02:00 Smart Match run).
+            'trendstar:expire-subscriptions' => '45 1 * * *',
         ];
 
         $events = $this->scheduledEvents();

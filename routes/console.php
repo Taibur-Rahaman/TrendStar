@@ -57,6 +57,12 @@ $track(Schedule::command('payouts:release-due')->hourly(), 'payouts:release-due'
 // releases on its own.
 $track(Schedule::command('trendstar:release-payouts')->hourly(), 'trendstar:release-payouts');
 
+// WS-3 (G4): subscription expiry owns its own daily command, before the
+// 02:00 Smart Match run — it no longer piggy-backs on SmartMatchRunner,
+// so a failure here is visible on its own heartbeat and cannot take
+// Smart Match scoring down with it.
+$track(Schedule::command('trendstar:expire-subscriptions')->dailyAt('01:45')->timezone('Asia/Dhaka'), 'trendstar:expire-subscriptions');
+
 // WS-4 (G26): daily health check + digest, after the nightly jobs
 // (02:00-02:30) so the digest covers them. Alerts Admin on failure;
 // the digest goes out every day regardless.

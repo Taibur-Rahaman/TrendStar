@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Subscriptions\SubscriptionPaymentFailedException;
 use App\Domain\Subscriptions\SubscriptionPlan;
 use App\Domain\Subscriptions\SubscriptionService;
 use App\Enums\Mode;
@@ -47,6 +48,11 @@ class SubscriptionController extends Controller
             );
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['plan' => $e->getMessage()]);
+        } catch (SubscriptionPaymentFailedException) {
+            // The failed attempt is recorded (status='failed'); no
+            // subscription was created. Say so plainly, never success.
+            return redirect()->route('subscriptions.index')
+                ->with('error', "Payment for {$plan->label()} failed — no subscription was created and you were not charged. Please try again.");
         }
 
         return redirect()->route('subscriptions.index')
@@ -61,6 +67,9 @@ class SubscriptionController extends Controller
             $service->renew($subscription);
         } catch (InvalidArgumentException $e) {
             return back()->withErrors(['plan' => $e->getMessage()]);
+        } catch (SubscriptionPaymentFailedException) {
+            return redirect()->route('subscriptions.index')
+                ->with('error', "Renewal payment for {$subscription->plan->label()} failed — your subscription was not extended. Please try again.");
         }
 
         return redirect()->route('subscriptions.index')

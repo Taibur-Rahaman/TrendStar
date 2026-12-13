@@ -59,7 +59,7 @@ class TrendstarSettingsSeeder extends Seeder
                 'price_minor' => 149900, // ৳1,499/month (locked, Profitability §4)
                 'currency' => 'BDT',
                 'billing_period' => 'monthly',
-                'perks' => ['featured_campaign', 'search_top', 'roi_dashboard', 'priority_shortlist'],
+                'perks' => ['featured_campaign', 'search_top', 'roi_dashboard'],
                 'is_active' => true,
             ],
             [
@@ -72,8 +72,12 @@ class TrendstarSettingsSeeder extends Seeder
                 'is_active' => true,
             ],
             [
-                'code' => 'sponsor_premium_niche',
-                'name' => 'Sponsor Premium Niche Match',
+                // Code matches the domain enum value (WS-3 G7b): it was
+                // 'sponsor_premium_niche', which no code ever produces.
+                // Note: an already-seeded database keeps the old-code row
+                // as an orphan; the plan table is not read by domain code.
+                'code' => 'sponsor_premium',
+                'name' => 'Sponsor Premium',
                 // Q1 decided by the owner 2026-12-06: ৳999/month.
                 'price_minor' => 99900,
                 'currency' => 'BDT',

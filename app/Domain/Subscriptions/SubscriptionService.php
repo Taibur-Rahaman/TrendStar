@@ -14,6 +14,13 @@ use InvalidArgumentException;
  * Every subscribe/renew records a SubscriptionPayment through the gateway
  * (the stub today: live=false, "stub-…" ref, charged at the plan price).
  * Subscription money never creates a Deal and never touches commissions.
+ *
+ * Failure handling (WS-3 G1 groundwork): when the gateway receipt says the
+ * charge failed, the attempt is recorded as a subscription_payments row
+ * with status='failed' (subscription_id null on a failed subscribe, since
+ * no subscription exists yet) and SubscriptionPaymentFailedException is
+ * thrown. A failed receipt never creates, extends, or activates a
+ * subscription. The stub always succeeds, so its behaviour is unchanged.
  */
 final class SubscriptionService
 {
@@ -23,6 +30,8 @@ final class SubscriptionService
 
     /**
      * @param  array<string, mixed>  $meta  e.g. ['niche' => 'food'] for Sponsor Premium.
+     *
+     * @throws SubscriptionPaymentFailedException when the gateway charge fails
      */
     public function subscribe(User $user, SubscriptionPlan $plan, array $meta = []): Subscription
     {
@@ -38,9 +47,22 @@ final class SubscriptionService
             $meta['price_undecided'] = true;
         }
 
-        return DB::transaction(function () use ($user, $plan, $billing, $meta) {
-            $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
+        $meta = array_filter($meta, fn ($v) => $v !== null);
 
+        // Charge before opening the transaction: a failed attempt must be
+        // recorded, not rolled back with the subscription that never was.
+        $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
+
+        if (! $receipt->succeeded) {
+            $this->recordPayment(null, $user->id, $billing, $receipt, array_merge($meta, [
+                'plan' => $plan->value,
+                'failure_reason' => $receipt->failureReason,
+            ]));
+
+            throw new SubscriptionPaymentFailedException($receipt->failureReason);
+        }
+
+        return DB::transaction(function () use ($user, $plan, $billing, $meta, $receipt) {
             $subscription = Subscription::create([
                 'user_id' => $user->id,
                 'plan' => $plan,
@@ -48,19 +70,10 @@ final class SubscriptionService
                 'starts_at' => now(),
                 'ends_at' => now()->addMonth(),
                 'cancel_at_period_end' => false,
-                'meta' => array_filter($meta, fn ($v) => $v !== null),
+                'meta' => $meta,
             ]);
 
-            SubscriptionPayment::create([
-                'subscription_id' => $subscription->id,
-                'user_id' => $user->id,
-                'amount_minor' => $billing->amountMinor,
-                'currency' => $billing->currency,
-                'gateway' => $this->gateway->name(),
-                'reference' => $receipt->reference,
-                'live' => $receipt->live,
-                'meta' => array_filter($meta, fn ($v) => $v !== null),
-            ]);
+            $this->recordPayment($subscription, $user->id, $billing, $receipt, $meta);
 
             return $subscription;
         });
@@ -74,16 +87,31 @@ final class SubscriptionService
         return $subscription;
     }
 
-    /** Extend by one month from the current end (or from now if already past) and clear the cancel flag. */
+    /**
+     * Extend by one month from the current end (or from now if already past) and clear the cancel flag.
+     *
+     * @throws SubscriptionPaymentFailedException when the gateway charge fails;
+     *                                            the subscription is left untouched
+     */
     public function renew(Subscription $subscription): Subscription
     {
         $plan = $subscription->plan;
         $this->assertPlanAvailableInMode($subscription->user, $plan);
         $billing = SubscriptionBilling::forPlan($plan);
+        $meta = $subscription->meta ?? [];
 
-        return DB::transaction(function () use ($subscription, $billing) {
-            $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $subscription->meta ?? []);
+        $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
 
+        if (! $receipt->succeeded) {
+            $this->recordPayment($subscription, $subscription->user_id, $billing, $receipt, array_merge($meta, [
+                'plan' => $plan->value,
+                'failure_reason' => $receipt->failureReason,
+            ]));
+
+            throw new SubscriptionPaymentFailedException($receipt->failureReason);
+        }
+
+        return DB::transaction(function () use ($subscription, $billing, $meta, $receipt) {
             $endsAt = $subscription->ends_at && $subscription->ends_at->isFuture()
                 ? $subscription->ends_at->copy()->addMonth()
                 : now()->addMonth();
@@ -94,19 +122,26 @@ final class SubscriptionService
                 'cancel_at_period_end' => false,
             ])->save();
 
-            SubscriptionPayment::create([
-                'subscription_id' => $subscription->id,
-                'user_id' => $subscription->user_id,
-                'amount_minor' => $billing->amountMinor,
-                'currency' => $billing->currency,
-                'gateway' => $this->gateway->name(),
-                'reference' => $receipt->reference,
-                'live' => $receipt->live,
-                'meta' => $subscription->meta ?? [],
-            ]);
+            $this->recordPayment($subscription, $subscription->user_id, $billing, $receipt, $meta);
 
             return $subscription;
         });
+    }
+
+    /** @param  array<string, mixed>  $meta */
+    private function recordPayment(?Subscription $subscription, int $userId, SubscriptionBilling $billing, BillingReceipt $receipt, array $meta): void
+    {
+        SubscriptionPayment::create([
+            'subscription_id' => $subscription?->id,
+            'user_id' => $userId,
+            'amount_minor' => $billing->amountMinor,
+            'currency' => $billing->currency,
+            'gateway' => $this->gateway->name(),
+            'reference' => $receipt->reference,
+            'live' => $receipt->live,
+            'status' => $receipt->succeeded ? 'succeeded' : 'failed',
+            'meta' => array_filter($meta, fn ($v) => $v !== null),
+        ]);
     }
 
     /**

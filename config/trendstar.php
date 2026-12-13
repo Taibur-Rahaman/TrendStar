@@ -151,11 +151,13 @@ return [
             'price_minor' => (int) env('TRENDSTAR_BRAND_PRO_PRICE_MINOR', 149900),
             'currency' => 'BDT',
             'interval' => 'monthly',
+            // Perks must have code behind them (WS-3 G6): "Priority
+            // shortlist" was removed — no ordering implements it, and the
+            // page must not promise what the product does not do.
             'perks' => [
                 'Featured campaigns',
                 'Search priority',
                 'Analytics and ROI dashboard',
-                'Priority shortlist',
             ],
         ],
         'creator_boost' => [
