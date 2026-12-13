@@ -55,6 +55,9 @@
                 <input class="inp" id="referral_total_cap_bps" name="referral_total_cap_bps" type="number" min="0" max="100" step="1" value="{{ old('referral_total_cap_bps', $editable['referral_total_cap_bps'] ?? '') }}">
                 @error('referral_total_cap_bps')<div class="ferr">{{ $message }}</div>@enderror
             </div>
+            <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line);margin-top:6px"><span class="mute">Referral first deal</span><span class="mono sm b">{{ $rules['Referral first deal'] ?? '' }}</span></div>
+            <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line)"><span class="mute">Referral later deals</span><span class="mono sm b">{{ $rules['Referral later deals'] ?? '' }}</span></div>
+            <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line)"><span class="mute">Referral position holder</span><span class="mono sm b">{{ $rules['Referral position holder'] ?? '' }}</span></div>
             <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line);margin-top:6px"><span class="mute">Guarantee scope</span><span class="mono sm b">First deal of a brand and creator pair</span></div>
             <h3 style="margin-top:20px">Contact settings</h3>
             <div class="fld">

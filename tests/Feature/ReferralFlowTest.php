@@ -99,11 +99,29 @@ class ReferralFlowTest extends TestCase
 
         $this->assertNotNull($ledger);
         $this->assertSame(1, $ledger->deal_number);
-        $this->assertSame(50_000, $ledger->first_minor);
-        $this->assertSame(50_000, $ledger->position_minor);
-        $this->assertSame(100_000, $ledger->total_minor);
+        $this->assertSame(1_000_000, (int) $ledger->amount_minor);
+        $this->assertSame(1000, $ledger->first_bps);
+        $this->assertSame(1000, $ledger->position_bps);
+        $this->assertSame(100_000, $ledger->first_minor);
+        $this->assertSame(100_000, $ledger->position_minor);
+        $this->assertSame(200_000, $ledger->total_minor);
         $this->assertSame(0, $ledger->platform_retained_minor);
+        // Legacy columns mirror deal number / total allocated rate.
+        $this->assertSame(1, $ledger->decay_deal_no);
+        $this->assertSame(2000, $ledger->decaying_rate_bps);
         $this->assertSame(ReferralLedger::STATUS_PENDING, $ledger->status);
+
+        // Deal 2: first tier drops to 1% flat, position stays 10%, and
+        // the unallocated 9% of the cap stays with the platform.
+        $second = $this->completeDeal($this->makeDeal($owner, $creator));
+        $this->assertSame(2, $second->deal_number);
+        $this->assertSame(100, $second->first_bps);
+        $this->assertSame(1000, $second->position_bps);
+        $this->assertSame(10_000, $second->first_minor);
+        $this->assertSame(100_000, $second->position_minor);
+        $this->assertSame(110_000, $second->total_minor);
+        $this->assertSame(90_000, $second->platform_retained_minor);
+        $this->assertSame(1100, $second->decaying_rate_bps);
     }
 
     /**
@@ -144,16 +162,29 @@ class ReferralFlowTest extends TestCase
         $domainRow->forceFill(['finalised_at' => now()->subDays(8)])->save();
         $adminRow->forceFill(['finalised_at' => now()->subDays(8)])->save();
 
+        // Admin snapshot parity: the admin writer records the same WS-6
+        // fields as the domain writer for deal 2 (1% + 10%).
+        $this->assertSame(2, $adminRow->deal_number);
+        $this->assertSame(1_000_000, (int) $adminRow->amount_minor);
+        $this->assertSame(100, $adminRow->first_bps);
+        $this->assertSame(1000, $adminRow->position_bps);
+        $this->assertSame(10_000, $adminRow->first_minor);
+        $this->assertSame(100_000, $adminRow->position_minor);
+        $this->assertSame(110_000, $adminRow->total_minor);
+        $this->assertSame(90_000, $adminRow->platform_retained_minor);
+        $this->assertSame(2, $adminRow->decay_deal_no);
+        $this->assertSame(1100, $adminRow->decaying_rate_bps);
+
         // Reader: the monthly-payout aggregation sees both pending rows
-        // (deal 1: 50,000 + 50,000; deal 2 at 900 bps: 45,000 + 45,000).
+        // (deal 1: 100,000 + 100,000; deal 2: 10,000 + 100,000).
         // Period is taken from the backdated timestamp, as in the sibling.
         $payouts = $this->ledger()->aggregateMonthlyPayouts($domainRow->fresh()->finalised_at->format('Y-m'));
         $this->assertCount(2, $payouts);
-        $this->assertSame(95_000, (int) $payouts->firstWhere('user_id', $first->id)->total_minor);
-        $this->assertSame(95_000, (int) $payouts->firstWhere('user_id', $holder->id)->total_minor);
+        $this->assertSame(110_000, (int) $payouts->firstWhere('user_id', $first->id)->total_minor);
+        $this->assertSame(200_000, (int) $payouts->firstWhere('user_id', $holder->id)->total_minor);
     }
 
-    public function test_partner_change_never_resets_decay(): void
+    public function test_partner_change_never_resets_the_first_deal_rate(): void
     {
         $first = User::factory()->create(['name' => 'Rahim Uddin', 'phone' => '+8801712345678']);
         $holder = User::factory()->create(['name' => 'Karim Hasan', 'phone' => '+8801812345678']);
@@ -167,18 +198,21 @@ class ReferralFlowTest extends TestCase
             $this->completeDeal($this->makeDeal($owner, $creator));
         }
 
-        // Partner changes. The brand is now on deal 8: decay 300 bps.
+        // Partner changes. The brand is now on deal 8: the first tier is
+        // on its 1% flat rate and the new holder gets the flat 10%.
         $newHolder = User::factory()->create(['name' => 'Tanvir Ahmed', 'phone' => '+8801912345678']);
         $this->ledger()->reassignPositionHolder($brand->refresh(), $newHolder, $admin);
 
         $ledger = $this->completeDeal($this->makeDeal($owner, $creator));
 
         $this->assertSame(8, $ledger->deal_number);
-        $this->assertSame(150, $ledger->first_bps); // half of the 300 bps decay rate
-        $this->assertSame(850, $ledger->position_bps); // the rest of the 10% cap
-        $this->assertSame(15_000, $ledger->first_minor);
-        $this->assertSame(85_000, $ledger->position_minor);
-        $this->assertSame(100_000, $ledger->total_minor);
+        $this->assertSame(100, $ledger->first_bps); // 1% flat, never reset to 10%
+        $this->assertSame(1000, $ledger->position_bps); // flat 10% for the new holder
+        $this->assertSame(10_000, $ledger->first_minor);
+        $this->assertSame(100_000, $ledger->position_minor);
+        $this->assertSame(110_000, $ledger->total_minor);
+        $this->assertSame(90_000, $ledger->platform_retained_minor);
+        $this->assertSame($newHolder->id, (int) $ledger->position_holder_user_id);
     }
 
     public function test_completing_the_same_deal_twice_writes_one_ledger_row(): void
@@ -192,6 +226,11 @@ class ReferralFlowTest extends TestCase
 
         $this->assertSame($first->id, $second->id);
         $this->assertSame(1, ReferralLedger::query()->where('deal_id', $deal->id)->count());
+        // No tiers: nothing allocated, the whole 20% cap is retained,
+        // and the legacy total-rate column is 0 (not null).
+        $this->assertSame(0, $first->total_minor);
+        $this->assertSame(200_000, $first->platform_retained_minor);
+        $this->assertSame(0, $first->decaying_rate_bps);
     }
 
     public function test_one_person_cannot_hold_both_places_for_the_same_brand(): void
@@ -205,6 +244,25 @@ class ReferralFlowTest extends TestCase
 
         $this->expectException(InvalidArgumentException::class);
         $this->ledger()->reassignPositionHolder($brand->refresh(), $person, $admin);
+    }
+
+    public function test_same_person_in_both_tiers_is_paid_the_first_tier_only(): void
+    {
+        $person = User::factory()->create(['name' => 'Rahim Uddin', 'phone' => '+8801712345678']);
+        [$owner, $brand] = $this->makeBrand($person);
+
+        // Legacy/manual data: the same user also sits in the position
+        // tier. The position share must stay unallocated platform profit.
+        $brand->forceFill(['current_position_holder_user_id' => $person->id])->save();
+        $creator = User::factory()->create();
+
+        $ledger = $this->completeDeal($this->makeDeal($owner, $creator));
+
+        $this->assertSame(100_000, $ledger->first_minor);
+        $this->assertSame(0, $ledger->position_bps);
+        $this->assertSame(0, $ledger->position_minor);
+        $this->assertSame(100_000, $ledger->total_minor);
+        $this->assertSame(100_000, $ledger->platform_retained_minor);
     }
 
     public function test_claim_verify_activates_the_first_referrer(): void
@@ -232,7 +290,7 @@ class ReferralFlowTest extends TestCase
         $this->assertSame($claimant->id, (int) $brand->refresh()->current_first_referrer_user_id);
     }
 
-    public function test_enrolment_bonus_row_is_recorded_with_amount_zero(): void
+    public function test_enrolment_bonus_is_folded_into_the_first_deal_and_never_separately_payable(): void
     {
         $first = User::factory()->create(['name' => 'Rahim Uddin', 'phone' => '+8801712345678']);
         [$owner, $brand] = $this->makeBrand($first);
@@ -243,6 +301,8 @@ class ReferralFlowTest extends TestCase
         $bonus = EnrollmentBonus::query()->where('brand_profile_id', $brand->id)->first();
 
         $this->assertNotNull($bonus);
+        // WS-6: folded into the first deal's 10% — exactly 0 separately.
+        $this->assertSame(0, (int) config('referral.enrollment_bonus_minor'));
         $this->assertSame(0, $bonus->amount_minor);
         $this->assertSame('pending', $bonus->status);
         $this->assertFalse($bonus->isPayable());
@@ -260,18 +320,22 @@ class ReferralFlowTest extends TestCase
 
         $ledger = $this->completeDeal($this->makeDeal($owner, $creator));
         $this->assertNotNull($ledger);
+        $second = $this->completeDeal($this->makeDeal($owner, $creator));
+        $this->assertNotNull($second);
 
         // Batch 2 (#13): the referral payout hold (config/referral.php
         // payout_hold_days, 7) keeps freshly finalised rows out of the
         // payout, so backdate past the hold before aggregating.
         $ledger->forceFill(['finalised_at' => now()->subDays(8)])->save();
+        $second->forceFill(['finalised_at' => now()->subDays(8)])->save();
 
         $period = $ledger->fresh()->finalised_at->format('Y-m');
         $payouts = $this->ledger()->aggregateMonthlyPayouts($period);
 
+        // Deal 1 (100,000 + 100,000) and deal 2 (10,000 + 100,000).
         $this->assertCount(2, $payouts);
-        $this->assertSame(50_000, (int) $payouts->firstWhere('user_id', $first->id)->total_minor);
-        $this->assertSame(50_000, (int) $payouts->firstWhere('user_id', $holder->id)->total_minor);
+        $this->assertSame(110_000, (int) $payouts->firstWhere('user_id', $first->id)->total_minor);
+        $this->assertSame(200_000, (int) $payouts->firstWhere('user_id', $holder->id)->total_minor);
 
         $paid = $this->ledger()->markPayoutPaid(
             ReferralPayout::query()->where('user_id', $first->id)->first(),

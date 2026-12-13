@@ -23,8 +23,9 @@ use Illuminate\Database\Seeder;
  * Open questions stay placeholders (nothing guessed):
  * - Q1 Sponsor Premium price: DECIDED by the owner 2026-12-06 — ৳999/month
  *   (99,900 minor), seeded below; price_undecided is false.
- * - Q2 Enrolment bonus amount: unset (no enrollment_bonuses rows seeded);
- *   proposed trigger is first_deal_completed (see the migration default).
+ * - Q2 Enrolment bonus: DECIDED (WS-6) — folded into the first deal's
+ *   10% first-referrer share; no separate bonus is seeded or payable,
+ *   and enrollment_bonus_minor stays hard-locked to 0 in config.
  * - Q9 Affiliate / promo-code commission rate: per-code, unset.
  * - Q12 TrendScore scale + weights: components are stored separately in
  *   trend_scores; no weights seeded anywhere.
@@ -38,8 +39,8 @@ class TrendstarSettingsSeeder extends Seeder
         // NOTE (Batch 2, admin QA #33): this seeder used to seed 13
         // money keys into admin_settings (commission.creator_bps,
         // cashback.bps, cashback.from_deal_no, referral.cap_bps,
-        // referral.decay_start_bps, referral.decay_step_bps,
-        // referral.decay_floor_bps, payout.hold_days,
+        // referral.first_deal_bps, referral.later_deal_bps,
+        // referral.position_bps, payout.hold_days,
         // draft.review_hours, draft.auto_approve_hours,
         // bio.recheck_days, bio.code_ttl_minutes, bio.max_checks).
         // Nothing ever read them: the only AdminSetting readers in

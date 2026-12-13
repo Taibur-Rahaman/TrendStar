@@ -58,9 +58,10 @@ class ReferralLedgerController extends Controller
     }
 
     /**
-     * Admin-only partner change (Lane G). Decay is untouched (it comes from
-     * the brand's completed-deal count); the old partner keeps what they
-     * already earned and a history row is written.
+     * Admin-only partner change (Lane G). The rate is untouched (it
+     * follows the brand's completed-deal count, so a change never resets
+     * the first-deal rate); the old partner keeps what they already
+     * earned and a history row is written.
      */
     public function reassignPartner(Request $request, BrandProfile $brand, DomainReferralLedgerService $ledger): RedirectResponse
     {

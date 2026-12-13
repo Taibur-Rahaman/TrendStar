@@ -112,13 +112,15 @@ return [
         'scope' => 'pair',
     ],
 
-    // Locked split (2026-12-06 00:08): total capped at 10% of the deal
-    // amount. First referrer gets half the decaying rate, the position
-    // holder gets the rest up to the cap. Absent tier is not reallocated.
+    // WS-6 referral money (PLAN.md §5.1): total capped at 20% of the deal
+    // amount. First referrer: 10% on the brand's first completed deal,
+    // then 1% flat for life. Position holder: flat 10% every deal.
+    // Absent tier is not reallocated. Mirror of config/referral.php.
     'referral' => [
-        'total_cap_bps' => 1000,
-        'decay_floor_bps' => 100,
-        'first_share' => 'half',
+        'total_cap_bps' => 2000,
+        'first_deal_bps' => 1000,
+        'later_deal_bps' => 100,
+        'position_bps' => 1000,
     ],
 
     // Homepage categories, in display order.

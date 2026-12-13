@@ -30,11 +30,13 @@ use Throwable;
  * to referral.cap_bps (and mirrored to trendstar.referral.total_cap_bps
  * so the display stays consistent).
  *
- * v2 money keys (platform commission 20%, enrolment first-deal 10% then
- * 1% flat, referral flat 10%, cashback TBD) are NOT here: the owner has
- * not confirmed whether the 30% creator cut becomes 20% or whether
- * cashback stays/changes/drops. When confirmed, add the new keys to
- * EDITABLE_MONEY_KEYS + MONEY_KEY_CONFIG — no other code has to change.
+ * WS-6 v2 referral keys (first referrer 10% on the brand's first
+ * completed deal then 1% flat for life, position holder flat 10%,
+ * total cap 20%) are live but LOCKED: they are shown read-only via
+ * ::display() and are not editable here. The creator cut stays 30%,
+ * the brand fee stays 0%, and cashback stays 10% from the creator's
+ * 2nd completed deal in a calendar month. Only the total cap remains
+ * editable above; lowering it allocates the first tier first.
  */
 class CommissionSettings
 {
@@ -91,6 +93,7 @@ class CommissionSettings
     public function display(): array
     {
         $trendstar = config('trendstar');
+        $percent = fn (int $bps) => rtrim(rtrim(number_format($bps / 100, 2, '.', ''), '0'), '.').'%';
 
         return [
             'Brand fee' => $trendstar['brand_fee_percent'].'%',
@@ -98,7 +101,11 @@ class CommissionSettings
             'Monthly cashback' => $trendstar['monthly_cashback_percent'].'% from deal '.$trendstar['cashback_from_deal_number'],
             'Payout hold' => $trendstar['payout_hold_days'].' days',
             'Draft review window' => $trendstar['draft_review_hours'].'h, auto-approve '.$trendstar['draft_auto_approve_hours'].'h',
-            'Total cap' => ((int) config('referral.cap_bps', 1000) / 100).'% of deal',
+            // WS-6 referral model: live but locked (read-only here).
+            'Referral first deal' => $percent((int) config('referral.first_deal_bps', 1000)).' of deal (locked)',
+            'Referral later deals' => $percent((int) config('referral.later_deal_bps', 100)).' of deal (locked)',
+            'Referral position holder' => $percent((int) config('referral.position_bps', 1000)).' of deal (locked)',
+            'Total cap' => $percent((int) config('referral.cap_bps', 2000)).' of deal',
             'Guarantee scope' => 'First deal of a brand and creator pair',
         ];
     }
@@ -191,7 +198,7 @@ class CommissionSettings
     public static function effectiveValue(string $key): int
     {
         if ($key === 'referral_total_cap_bps') {
-            return (int) (config('referral.cap_bps', 1000) / 100);
+            return (int) (config('referral.cap_bps', 2000) / 100);
         }
 
         return (int) config(self::MONEY_KEY_CONFIG[$key][0]);

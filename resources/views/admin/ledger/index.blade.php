@@ -10,7 +10,7 @@
     <div class="hd"><div><div class="lbl">Admin only</div><h1 style="margin-top:4px">Ledger</h1></div></div>
     @include('admin.partials.nav')
     <x-flash />
-    <p class="mute sm" style="margin-top:8px">Per-deal snapshots of the locked split. This screen records snapshots only — it moves no money.</p>
+    <p class="mute sm" style="margin-top:8px">Per-deal referral snapshots: first referrer 10% on the brand's first completed deal, then 1% flat; position holder flat 10%; total capped at 20% of the deal. Any unallocated cap stays with the platform. This screen records snapshots only — it moves no money.</p>
 
     @isset($selected)
         <div class="glass panel" style="margin-top:16px;max-width:720px">

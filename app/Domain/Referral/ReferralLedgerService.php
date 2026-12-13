@@ -22,9 +22,11 @@ use InvalidArgumentException;
  * Referral codes, signup binding, deal snapshots, ledger finalisation,
  * partner reassignment, verified-claim activation and monthly payouts.
  *
- * Decay NEVER resets on a partner change: the deal number comes from
- * the BRAND's completed-deal count (its ledger rows), never from a
- * partner's tenure. Old ledger rows are never rewritten.
+ * The first-deal rate NEVER resets on a partner change: the deal
+ * number comes from the BRAND's completed-deal count (its ledger
+ * rows), never from a partner's tenure, so the first referrer earns
+ * 10% only on the brand's first completed deal and 1% flat after that
+ * (WS-6). Old ledger rows are never rewritten.
  *
  * Payouts are recording only (bKash/Nagad channel + external reference).
  * No gateway call is made anywhere in this lane.
@@ -186,11 +188,15 @@ final class ReferralLedgerService
         $firstUserId = $deal->referral_first_user_id ?? $brand->current_first_referrer_user_id;
         $positionUserId = $deal->referral_position_user_id ?? $brand->current_position_holder_user_id;
 
+        // Same person in both tiers (legacy/manual data): pay the first
+        // tier only; the position share stays unallocated platform profit.
+        $samePersonBothTiers = $firstUserId !== null && (int) $firstUserId === (int) $positionUserId;
+
         $split = $this->referral->split(
             (int) $deal->amount_minor,
             $dealNumber,
             $firstUserId !== null,
-            $positionUserId !== null,
+            $positionUserId !== null && ! $samePersonBothTiers,
         );
 
         return DB::transaction(function () use ($deal, $brand, $dealNumber, $firstUserId, $positionUserId, $split) {
@@ -208,6 +214,20 @@ final class ReferralLedgerService
                 'position_minor' => $split->positionMinor,
                 'total_minor' => $split->totalMinor(),
                 'platform_retained_minor' => $split->platformRetainedMinor(),
+                // Legacy Lane B columns, kept for schema compatibility:
+                // decay_deal_no is the deal number, decaying_rate_bps is
+                // now the total allocated rate (first + position bps).
+                // Set explicitly: with no tiers the total is 0, which the
+                // model's empty()-based mirror would leave null.
+                'decay_deal_no' => $dealNumber,
+                'decaying_rate_bps' => $split->totalBps,
+                'first_referrer_id' => $firstUserId,
+                'first_referrer_share_minor' => $split->firstMinor,
+                'first_referrer_rate_bps' => $split->firstBps,
+                'position_holder_id' => $positionUserId,
+                'position_holder_share_minor' => $split->positionMinor,
+                'position_holder_rate_bps' => $split->positionBps,
+                'total_referral_minor' => $split->totalMinor(),
                 'status' => ReferralLedger::STATUS_PENDING,
                 'finalised_at' => now(),
             ]);
@@ -228,8 +248,10 @@ final class ReferralLedgerService
 
     /**
      * One-time, first referrer only, on the brand's first completed deal.
-     * Amount is UNDECIDED (config 0): the row is still recorded with
-     * amount 0, status pending, and isPayable() false.
+     * WS-6: the enrolment bonus is folded into that deal's 10% first-tier
+     * share — there is no separate bonus. The row is still recorded for
+     * compatibility with amount exactly 0 (hard-locked config), status
+     * pending, and isPayable() false; it is never payable on its own.
      */
     private function maybeTriggerEnrollmentBonus(BrandProfile $brand, Deal $deal, int $dealNumber, ?int $firstUserId): void
     {
@@ -256,7 +278,8 @@ final class ReferralLedgerService
     /**
      * Admin-only (the controller enforces the admin guard). The old
      * partner keeps everything already earned; a history row is written;
-     * decay is untouched because it derives from the brand's deal count.
+     * the rate is untouched because it follows the brand's deal count —
+     * a partner change never resets the first-deal rate.
      * The new holder cannot be the same person as the first referrer.
      */
     public function reassignPositionHolder(BrandProfile $brand, User $newHolder, Admin $admin, ?string $reason = null): void

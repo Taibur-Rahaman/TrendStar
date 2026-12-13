@@ -10,8 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * MERGE: Lane G's status constants + referrer()/triggeredDeal()/isPayable()
  * added; Lane B's firstReferrer() kept. saving() mirrors Lane G's
  * referrer_user_id into Lane B's required first_referrer_id and back.
- * Amount is UNDECIDED (config 0) — a recorded row with amount 0 is never
- * payable; see isPayable().
+ * WS-6: the enrolment bonus is folded into the first deal's 10%
+ * first-referrer share, so amount stays exactly 0 (hard-locked config)
+ * and a recorded row is never separately payable; see isPayable().
  */
 class EnrollmentBonus extends Model
 {

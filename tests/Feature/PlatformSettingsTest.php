@@ -57,6 +57,19 @@ class PlatformSettingsTest extends TestCase
             foreach (['creator_commission_percent', 'monthly_cashback_percent', 'brand_fee_percent', 'payout_hold_days', 'referral_total_cap_bps', 'enrollment_bonus', 'sponsor_premium'] as $locked) {
                 $this->assertStringNotContainsString('name="'.$locked, $html);
             }
+
+            // WS-6: no decay fields anywhere, and the locked v2 referral
+            // rates show read-only through CommissionSettings::display().
+            foreach (['referral_decay_start_bps', 'referral_decay_step_bps', 'referral_decay_floor_bps', 'first_deal_bps', 'later_deal_bps', 'position_bps'] as $locked) {
+                $this->assertStringNotContainsString('name="'.$locked, $html);
+            }
+            $this->assertStringContainsString('Referral first deal', $html);
+            $this->assertStringContainsString('10% of deal (locked)', $html);
+            $this->assertStringContainsString('Referral later deals', $html);
+            $this->assertStringContainsString('1% of deal (locked)', $html);
+            $this->assertStringContainsString('Referral position holder', $html);
+            $this->assertStringContainsString('Total cap', $html);
+            $this->assertStringContainsString('20% of deal', $html);
         }
 
         $this->actingAs($this->admin, 'admin')->get(route('admin.settings.platform.index', ['group' => 'subscriptions']))
@@ -89,8 +102,8 @@ class PlatformSettingsTest extends TestCase
         $this->save('subscriptions', ['brand_pro_price_minor' => 199900])->assertRedirect();
         $this->assertSame(199900, SubscriptionPlan::BrandPro->priceMinor());
 
-        $this->save('reviews', ['referral_decay_start_bps' => 800, 'referral_decay_step_bps' => 100, 'referral_decay_floor_bps' => 200])->assertRedirect();
-        $this->assertSame(800, (int) config('referral.decay_start_bps'));
+        $this->save('reviews', ['referral_claim_threshold' => 90])->assertRedirect();
+        $this->assertSame(90, (int) config('referral.claim_score_threshold'));
 
         $this->save('trendscore', ['weight_views_per_taka' => 50, 'weight_on_time_rate' => 20, 'weight_revision_rate' => 20, 'weight_pair_history' => 10])->assertRedirect();
         $this->assertSame(50, (int) config('trendstar.trend_score.weights.views_per_taka'));
@@ -106,8 +119,6 @@ class PlatformSettingsTest extends TestCase
     {
         $this->save('reviews', ['review_reveal_days' => 0])->assertSessionHasErrors('review_reveal_days');
         $this->save('reviews', ['referral_claim_threshold' => 101])->assertSessionHasErrors('referral_claim_threshold');
-        $this->save('reviews', ['referral_decay_floor_bps' => 2000])->assertSessionHasErrors('referral_decay_floor_bps');
-        $this->save('reviews', ['referral_decay_start_bps' => 5000])->assertSessionHasErrors('referral_decay_start_bps');
         $this->save('subscriptions', ['brand_pro_price_minor' => -1])->assertSessionHasErrors('brand_pro_price_minor');
         $this->save('trendscore', ['weight_views_per_taka' => 41])->assertSessionHasErrors('weight_views_per_taka');
         $this->save('deals', ['whitelisting_fee_percent' => 60])->assertSessionHasErrors('whitelisting_fee_percent');

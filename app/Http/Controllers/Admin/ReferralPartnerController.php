@@ -42,7 +42,8 @@ class ReferralPartnerController extends Controller
         ]);
 
         // Close the currently open row for this brand + role; the change
-        // applies only to deals after from_date and never resets decay.
+        // applies only to deals after from_date and never resets the
+        // first-deal rate (it follows the brand's completed-deal count).
         ReferralPartnerHistory::where('brand_profile_id', $data['brand_profile_id'])
             ->where('partner_role', $data['partner_role'])
             ->whereNull('to_date')

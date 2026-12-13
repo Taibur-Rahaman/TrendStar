@@ -10,7 +10,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * MERGE: ONE ledger table — Lane B's singular `referral_ledger` (Lane G's
  * plural `referral_ledgers` CREATE was dropped). saving() mirrors Lane G's
  * columns into Lane B's and back (first/position user ids, shares, rates,
- * totals, deal_number <-> decay_deal_no). Status vocabulary is UNIFIED
+ * totals, deal_number <-> decay_deal_no; WS-6: the legacy
+ * decaying_rate_bps column now holds the total allocated rate,
+ * first_bps + position_bps). Status vocabulary is UNIFIED
  * (Batch 2, referral cleanup): every writer stores 'pending' for an
  * unpaid row and 'paid' once marked paid — the old Lane G 'finalised'
  * status is gone. `finalised_at` is NOT a status: it is the timestamp
@@ -94,7 +96,10 @@ class ReferralLedger extends Model
             if (empty($ledger->deal_number) && ! empty($ledger->decay_deal_no)) {
                 $ledger->deal_number = $ledger->decay_deal_no;
             }
-            if (empty($ledger->decaying_rate_bps) && (! empty($ledger->first_bps) || ! empty($ledger->position_bps))) {
+            // WS-6: decaying_rate_bps holds the total allocated rate and
+            // is legitimately 0 when no tier is present, so test for null
+            // rather than empty() (the column is NOT NULL).
+            if ($ledger->decaying_rate_bps === null && ($ledger->first_bps !== null || $ledger->position_bps !== null)) {
                 $ledger->decaying_rate_bps = (int) $ledger->first_bps + (int) $ledger->position_bps;
             }
             if (empty($ledger->amount_minor) && ! empty($ledger->deal_id)) {

@@ -22,8 +22,10 @@ use Throwable;
  * seeder are never changed. Every change writes an AdminAudit row with
  * the old and new value.
  *
- * Money rates (commission, cashback, hold, referral cap, enrolment bonus,
- * Sponsor Premium price) are NOT here: they are shown read-only.
+ * Money rates (commission, cashback, hold, referral cap and the locked
+ * WS-6 first/later/position rates, enrolment bonus, Sponsor Premium
+ * price) are NOT here: they are shown read-only via
+ * CommissionSettings::display().
  */
 final class PlatformSettings
 {
@@ -53,9 +55,6 @@ final class PlatformSettings
         $defs = [
             // ---------------------------------------------------- reviews / partners
             'review_reveal_days' => ['reviews', 'Review reveal (days)', 'int', 'trendstar.review_reveal_days', $int(1, 90), 'Days before a one-sided review is shown. 1 to 90.'],
-            'referral_decay_start_bps' => ['reviews', 'Partner decay start (bps)', 'int', 'referral.decay_start_bps', $int(0, 10000), 'Basis points on a brand\'s first deal (100 bps = 1%). 0 to 10,000, and never above the total cap.'],
-            'referral_decay_step_bps' => ['reviews', 'Partner decay step (bps)', 'int', 'referral.decay_step_bps', $int(0, 10000), 'Drop per later deal, in basis points. 0 to the start value.'],
-            'referral_decay_floor_bps' => ['reviews', 'Partner decay floor (bps)', 'int', 'referral.decay_floor_bps', $int(0, 10000), 'The rate never falls below this. 0 to the start value.'],
             'referral_claim_threshold' => ['reviews', 'Claim score threshold', 'int', 'referral.claim_score_threshold', $int(0, 100), 'Claims scoring at or above this pass the automatic check. 0 to 100.'],
             'guarantee_enabled' => ['reviews', 'First-deal guarantee', 'bool', 'trendstar.guarantee.enabled', ['boolean'], 'Turns the first-deal guarantee on dispute refunds on or off.'],
 
@@ -245,19 +244,6 @@ final class PlatformSettings
     {
         $errors = [];
         $n = fn (string $k) => (int) ($input[$k] ?? 0);
-
-        if (isset($defs['referral_decay_start_bps'])) {
-            $cap = (int) config('referral.cap_bps', 1000);
-            if ($n('referral_decay_start_bps') > $cap) {
-                $errors['referral_decay_start_bps'] = "The start cannot be above the total cap ({$cap} bps), which is set by the owner.";
-            }
-            if ($n('referral_decay_floor_bps') > $n('referral_decay_start_bps')) {
-                $errors['referral_decay_floor_bps'] = 'The floor cannot be above the start.';
-            }
-            if ($n('referral_decay_step_bps') > $n('referral_decay_start_bps')) {
-                $errors['referral_decay_step_bps'] = 'The step cannot be above the start.';
-            }
-        }
 
         if (isset($defs['whitelisting_fee_percent'])) {
             if ($n('whitelisting_fee_min') > $n('whitelisting_fee_max')) {

@@ -57,7 +57,11 @@ class SubscriptionController extends Controller
     {
         abort_unless($subscription->user_id === $request->user()->id, 403);
 
-        $service->renew($subscription);
+        try {
+            $service->renew($subscription);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['plan' => $e->getMessage()]);
+        }
 
         return redirect()->route('subscriptions.index')
             ->with('status', "Your {$subscription->plan->label()} subscription was renewed.");

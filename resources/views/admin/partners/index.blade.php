@@ -10,7 +10,7 @@
     <div class="hd"><div><div class="lbl">Admin only</div><h1 style="margin-top:4px">Partner history</h1></div></div>
     @include('admin.partials.nav')
     <x-flash />
-    <p class="mute sm" style="margin-top:8px">Only an admin sets or changes a partner. A change applies to deals after its date and never resets the decay position.</p>
+    <p class="mute sm" style="margin-top:8px">Only an admin sets or changes a partner. A change applies to deals after its date and never resets the first-deal rate — the rate follows the brand's completed-deal count.</p>
 
     @isset($selectedBrand)
         <div class="glass panel" style="margin-top:16px;max-width:720px">

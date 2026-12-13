@@ -176,12 +176,15 @@ class AdminCommissionSettingsTest extends TestCase
         $this->patchAsAdmin(['referral_total_cap_bps' => 8])
             ->assertRedirect(route('admin.settings.commission.index'));
 
-        // Deal 1, both tiers present: decay 10%, first half 5%, position
-        // gets the rest of the 8% cap (3%).
+        // Deal 1, both tiers present, cap lowered to 8%: the first tier
+        // is allocated first and takes the whole cap; position gets 0.
         $split = ReferralService::fromConfig()->split(10000, 1, true, true);
         $this->assertSame(800, $split->capMinor);
-        $this->assertSame(500, $split->firstMinor);
-        $this->assertSame(300, $split->positionMinor);
+        $this->assertSame(800, $split->firstBps);
+        $this->assertSame(0, $split->positionBps);
+        $this->assertSame(800, $split->firstMinor);
+        $this->assertSame(0, $split->positionMinor);
+        $this->assertSame(0, $split->platformRetainedMinor());
     }
 
     public function test_each_change_creates_an_audit_entry_with_old_and_new_value(): void
@@ -224,5 +227,30 @@ class AdminCommissionSettingsTest extends TestCase
             ->assertSee('name="creator_commission_percent"', false)
             ->assertSee('name="payout_hold_days"', false)
             ->assertSee('name="referral_total_cap_bps"', false);
+    }
+
+    public function test_ws6_referral_rates_are_live_but_locked_in_the_display(): void
+    {
+        $display = (new \App\Services\Admin\CommissionSettings)->display();
+
+        $this->assertSame('10% of deal (locked)', $display['Referral first deal']);
+        $this->assertSame('1% of deal (locked)', $display['Referral later deals']);
+        $this->assertSame('10% of deal (locked)', $display['Referral position holder']);
+        $this->assertSame('20% of deal', $display['Total cap']);
+
+        // Shown read-only on the page; no form field can change them.
+        $html = $this->actingAs($this->admin, 'admin')
+            ->get(route('admin.settings.commission.index'))
+            ->assertOk()
+            ->assertSee('Referral first deal')
+            ->assertSee('10% of deal (locked)')
+            ->assertSee('Referral later deals')
+            ->assertSee('1% of deal (locked)')
+            ->assertSee('Referral position holder')
+            ->getContent();
+
+        foreach (['referral_first_deal', 'first_deal_bps', 'later_deal_bps', 'position_bps', 'referral_decay'] as $locked) {
+            $this->assertStringNotContainsString('name="'.$locked, $html);
+        }
     }
 }

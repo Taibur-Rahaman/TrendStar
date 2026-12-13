@@ -7,48 +7,68 @@ use InvalidArgumentException;
 /**
  * Pure referral money math. No database, no HTTP.
  *
- * Locked rules (Profitability §2, 2026-12-06 — newest lock wins):
- *  - Total referral per deal is CAPPED at 10% of the full deal amount.
- *  - The first referrer's rate DECAYS per completed deal of the brand:
- *    10%, 9%, ..., 2%, then 1% for life from deal 10.
- *  - Split: the first referrer gets HALF of the decaying rate, the
- *    position holder gets the REST of the 10% cap.
- *    Deal 1: 5% + 5%. Deal 2: 4.5% + 5.5%. Deal 10+: 0.5% + 9.5%.
- *  - An absent tier's share stays platform profit.
+ * Locked rules (WS-6, PLAN.md §5.1):
+ *  - Total referral per deal is CAPPED at 20% of the full deal amount.
+ *  - The first referrer earns 10% on the brand's FIRST completed deal
+ *    (deal_number 1), then 1% flat on every later completed deal for
+ *    life. There is no decay, and a late-bound first referrer does not
+ *    get the 10% rate after deal 1.
+ *  - The position holder earns a flat 10% on every completed deal.
+ *  - An absent tier's share stays platform profit — never reallocated.
+ *  - The enrolment bonus is folded into the first deal's 10%; there is
+ *    no separate bonus amount.
+ *
+ * If an admin lowers the cap below the nominal rates, the first tier
+ * is allocated first and the position tier gets only what cap remains.
  */
 final class ReferralService
 {
     public function __construct(
-        private readonly int $capBps = 1000,
-        private readonly int $decayStartBps = 1000,
-        private readonly int $decayStepBps = 100,
-        private readonly int $decayFloorBps = 100,
-    ) {}
+        private readonly int $capBps = 2000,
+        private readonly int $firstDealBps = 1000,
+        private readonly int $laterDealBps = 100,
+        private readonly int $positionBps = 1000,
+    ) {
+        foreach ([
+            'capBps' => $capBps,
+            'firstDealBps' => $firstDealBps,
+            'laterDealBps' => $laterDealBps,
+            'positionBps' => $positionBps,
+        ] as $name => $bps) {
+            if ($bps < 0 || $bps > 10000) {
+                throw new InvalidArgumentException("{$name} must be between 0 and 10000 basis points.");
+            }
+        }
+    }
 
     public static function fromConfig(): self
     {
         return new self(
-            (int) config('referral.cap_bps', 1000),
-            (int) config('referral.decay_start_bps', 1000),
-            (int) config('referral.decay_step_bps', 100),
-            (int) config('referral.decay_floor_bps', 100),
+            (int) config('referral.cap_bps', 2000),
+            (int) config('referral.first_deal_bps', 1000),
+            (int) config('referral.later_deal_bps', 100),
+            (int) config('referral.position_bps', 1000),
         );
     }
 
     /**
-     * Decaying first-referrer rate, in basis points, for the brand's
-     * Nth completed deal (1-based). Deal 10 and beyond stay at the floor.
+     * First-referrer rate, in basis points, for the brand's Nth completed
+     * deal (1-based): the first-deal rate on deal 1, the flat later-deal
+     * rate on every deal after that.
      */
-    public function decayRateBps(int $dealNumber): int
+    public function firstRateBps(int $dealNumber): int
     {
         if ($dealNumber < 1) {
             throw new InvalidArgumentException('Deal number starts at 1.');
         }
 
-        return max(
-            $this->decayFloorBps,
-            $this->decayStartBps - $this->decayStepBps * ($dealNumber - 1)
-        );
+        return $dealNumber === 1 ? $this->firstDealBps : $this->laterDealBps;
+    }
+
+    /** Position-holder rate, in basis points: flat on every deal. */
+    public function positionRateBps(): int
+    {
+        return $this->positionBps;
     }
 
     public function split(int $amountMinor, int $dealNumber, bool $hasFirst, bool $hasPosition): ReferralSplit
@@ -57,19 +77,31 @@ final class ReferralService
             throw new InvalidArgumentException('Deal amount cannot be negative.');
         }
 
-        $decayBps = $this->decayRateBps($dealNumber);
-        $firstBps = intdiv($decayBps, 2);
-        $positionBps = $this->capBps - $firstBps;
+        // Allocated rates: first tier has priority under the cap, the
+        // position tier takes only the cap that remains. An absent tier
+        // allocates 0 and its share is never given to the other tier.
+        $nominalFirstBps = $this->firstRateBps($dealNumber);
+        $firstBps = $hasFirst ? min($nominalFirstBps, $this->capBps) : 0;
+        $positionBps = $hasPosition
+            ? min($this->positionBps, max(0, $this->capBps - $firstBps))
+            : 0;
+
+        // Amounts are half-up, then clamped to the cap in minor units
+        // (first tier first) so rounding on tiny/odd amounts can never
+        // push the total over the cap or make the retained share negative.
+        $capMinor = $this->bpsOf($amountMinor, $this->capBps);
+        $firstMinor = min($this->bpsOf($amountMinor, $firstBps), $capMinor);
+        $positionMinor = min($this->bpsOf($amountMinor, $positionBps), $capMinor - $firstMinor);
 
         return new ReferralSplit(
             amountMinor: $amountMinor,
             dealNumber: $dealNumber,
-            decayBps: $decayBps,
+            totalBps: $firstBps + $positionBps,
             firstBps: $firstBps,
             positionBps: $positionBps,
-            capMinor: $this->bpsOf($amountMinor, $this->capBps),
-            firstMinor: $hasFirst ? $this->bpsOf($amountMinor, $firstBps) : 0,
-            positionMinor: $hasPosition ? $this->bpsOf($amountMinor, $positionBps) : 0,
+            capMinor: $capMinor,
+            firstMinor: $firstMinor,
+            positionMinor: $positionMinor,
             hasFirst: $hasFirst,
             hasPosition: $hasPosition,
         );

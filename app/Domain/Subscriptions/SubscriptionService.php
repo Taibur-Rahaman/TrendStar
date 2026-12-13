@@ -26,15 +26,7 @@ final class SubscriptionService
      */
     public function subscribe(User $user, SubscriptionPlan $plan, array $meta = []): Subscription
     {
-        // G21 (WS-5): CreatorBoost is a creator-only plan. The index view
-        // only hides it in Brand mode, so enforce it here — a direct POST
-        // in Brand mode must not be able to subscribe. BrandPro and
-        // SponsorPremium have no mode restriction. Forward-looking only:
-        // subscriptions created before this guard are unaffected. A null
-        // active_mode reads as Creator, matching the rest of the app.
-        if ($plan === SubscriptionPlan::CreatorBoost && ($user->active_mode ?? Mode::Creator) !== Mode::Creator) {
-            throw new InvalidArgumentException('Creator Boost is only available in Creator mode.');
-        }
+        $this->assertPlanAvailableInMode($user, $plan);
 
         if ($user->hasActiveSubscription($plan)) {
             throw new InvalidArgumentException("You already have an active {$plan->label()} subscription.");
@@ -86,6 +78,7 @@ final class SubscriptionService
     public function renew(Subscription $subscription): Subscription
     {
         $plan = $subscription->plan;
+        $this->assertPlanAvailableInMode($subscription->user, $plan);
         $billing = SubscriptionBilling::forPlan($plan);
 
         return DB::transaction(function () use ($subscription, $billing) {
@@ -114,6 +107,20 @@ final class SubscriptionService
 
             return $subscription;
         });
+    }
+
+    /**
+     * G21 (WS-5): CreatorBoost is a creator-only plan. The index view only
+     * hides it in Brand mode, so enforce it here for both subscribing and
+     * renewing — a direct POST in Brand mode must not be able to do either.
+     * BrandPro and SponsorPremium have no mode restriction. A null
+     * active_mode reads as Creator, matching the rest of the app.
+     */
+    private function assertPlanAvailableInMode(User $user, SubscriptionPlan $plan): void
+    {
+        if ($plan === SubscriptionPlan::CreatorBoost && ($user->active_mode ?? Mode::Creator) !== Mode::Creator) {
+            throw new InvalidArgumentException('Creator Boost is only available in Creator mode.');
+        }
     }
 
     /** Mark ended subscriptions expired. Returns how many were expired. */
