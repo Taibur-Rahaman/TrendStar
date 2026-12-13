@@ -342,6 +342,18 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
   .trust{flex-direction:column;gap:10px}
   .intent{grid-template-columns:1fr}
   .kv{gap:8px}
+  /* Phone layout fixes (2026-12-13, headless phone check): F1 — a clipping
+     list row is one non-wrapping flex row; at 390px its fixed right block
+     (rate + timestamp + chevron, ~267px) leaves the title column ~50px
+     wide, so the title overflows into the rate ("CampalgnBDT 25 per 1,000
+     views"). Stack instead: title block full-width on line 1, money +
+     meta on line 2. F2 — the hero's two buttons are one non-wrapping row
+     whose combined width exceeds the 360px hero content width, so the
+     second button is clipped by .hero's overflow:hidden. Let it wrap. */
+  .clip-list .irow{flex-wrap:wrap}
+  .clip-list .irow>.f1{flex:1 1 100%}
+  .clip-list .irow-side{flex:1 1 auto;text-align:left}
+  .hero-cta{flex-wrap:wrap}
 }
 
 /* Photo slots: tonal placeholders until a creator uploads real portfolio media */
@@ -367,6 +379,10 @@ textarea.inp{height:110px;padding:11px 13px;resize:vertical}
 .ro-stats .v{font-size:20px;font-weight:630;letter-spacing:-.03em;margin-top:2px}
 .irow{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);position:relative}
 .irow form{margin:0}
+/* Clipping list rows: the right-hand money block (rate/earned + budget).
+   Desktop: fixed, right-aligned. Phones: the 480px rules above let it
+   share line 2 with the timestamp + chevron after the title stacks. */
+.irow-side{text-align:right;flex:none}
 /* Whole-row links (clipping lists, messages): hover tint + keyboard focus
    ring, matching the input focus ring. .stretch is the overlay link that
    makes a whole deals row clickable while the post link above it stays

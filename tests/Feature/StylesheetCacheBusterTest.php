@@ -26,6 +26,11 @@ use Tests\TestCase;
  * .wc-amount's later display:block at equal specificity. The CSS fix
  * ships with this bump, because the owner's Chrome has now fetched ?v=3
  * (with the bug) and needs a fresh URL to get the corrected file.
+ *
+ * Bumped ?v=4 → ?v=5 (2026-12-13): the phone-layout fix ships new CSS
+ * (clipping list rows stack at <=480px; the hero buttons wrap). The
+ * owner's Chrome has fetched ?v=4, so a fresh URL is needed to get the
+ * corrected file.
  */
 class StylesheetCacheBusterTest extends TestCase
 {
@@ -34,8 +39,8 @@ class StylesheetCacheBusterTest extends TestCase
     public function test_guest_pages_link_the_stylesheet_with_the_current_version(): void
     {
         $this->get('/')->assertOk()
-            ->assertSee('css/trendstar.css?v=4', false)
-            ->assertDontSee('css/trendstar.css?v=3', false);
+            ->assertSee('css/trendstar.css?v=5', false)
+            ->assertDontSee('css/trendstar.css?v=4', false);
     }
 
     public function test_dashboard_links_the_stylesheet_with_the_current_version(): void
@@ -43,7 +48,7 @@ class StylesheetCacheBusterTest extends TestCase
         $brand = $this->makeUser('Brand', 'brand@example.com', Mode::Brand);
 
         $this->actingAs($brand)->get('/dashboard')->assertOk()
-            ->assertSee('css/trendstar.css?v=4', false)
-            ->assertDontSee('css/trendstar.css?v=3', false);
+            ->assertSee('css/trendstar.css?v=5', false)
+            ->assertDontSee('css/trendstar.css?v=4', false);
     }
 }

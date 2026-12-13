@@ -20,7 +20,7 @@
             <span class="pill or" style="height:26px;padding:0 10px"><x-icon name="sparkles" :size="14" />Free for brands · {{ config('trendstar.brand_fee_percent') }}% platform fee</span>
             <h1>Hire creators by<br>real views, <em>not</em><br>follower counts.</h1>
             <p class="lead">Find Facebook, Instagram, TikTok and YouTube creators, fund the deal upfront, review drafts in one place and release payment once you approve.</p>
-            <div class="row gap10" style="margin-top:28px">
+            <div class="row gap10 hero-cta" style="margin-top:28px">
                 <a class="btn or" style="height:44px;padding:0 20px;font-size:14.5px" href="{{ route('creators.index') }}"><x-icon name="search" :size="16" />Find creators</a>
                 <a class="btn gh" style="height:44px;padding:0 18px;font-size:14.5px" href="{{ route('register', ['as' => 'brand']) }}"><x-icon name="plus" :size="16" />Post a campaign</a>
             </div>

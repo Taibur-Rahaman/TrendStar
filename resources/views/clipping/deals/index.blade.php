@@ -14,7 +14,7 @@
 @endphp
 <x-app-shell title="Clipping deals" active="Clipping deals">
     <div class="hd"><div><div class="lbl">Pay per view</div><h1 style="margin-top:4px">Clipping deals</h1></div></div>
-    <div class="glass panel">
+    <div class="glass panel clip-list">
         @forelse ($deals as $deal)
             @php $other = (int) $deal->brand_user_id === (int) $viewerId ? $deal->creator?->name : $deal->brand?->name; @endphp
             <div class="irow" style="{{ $loop->first ? 'border-top:0' : '' }}">
@@ -26,7 +26,7 @@
                         <div class="xs" style="position:relative;z-index:1"><a href="{{ $deal->clippingDeal->post_url }}" target="_blank" rel="nofollow ugc noopener">View the published post <x-icon name="arrow-up-right" :size="14" /></a></div>
                     @endif
                 </div>
-                <div style="text-align:right;flex:none">
+                <div class="irow-side">
                     @if (! $deal->clippingDeal?->isPosted())
                         <div class="b num">—</div>
                         <div class="xs mute">Not started</div>

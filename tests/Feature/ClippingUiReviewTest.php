@@ -45,8 +45,13 @@ class ClippingUiReviewTest extends TestCase
         $brand = $this->brand();
         $this->postCampaign($brand);
 
+        // Phone-layout fix (2026-12-13): the right-aligned spot is now the
+        // .irow-side class, not an inline style — the 480px rules need to
+        // override it on phones (inline styles always win), and the CSS
+        // pin for .irow-side{text-align:right;flex:none} lives in
+        // MobileLayoutTest.
         $this->actingAs($brand)->get('/clipping/campaigns')->assertOk()
-            ->assertSee('<div style="text-align:right;flex:none">', false)
+            ->assertSee('<div class="irow-side">', false)
             ->assertSee('BDT 12 per 1,000 views')
             ->assertSee('Budget BDT 10,000');
     }
