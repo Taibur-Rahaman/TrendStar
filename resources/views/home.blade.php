@@ -6,8 +6,10 @@
         <a class="chip {{ request('category') ? '' : 'on' }}" href="{{ route('home') }}">All</a>
         @foreach (config('trendstar.categories') as $key => $label)
             {{-- WS-5C §5.12: keep the typed search text on the chip link, so
-                 picking a category after typing a query does not drop it. --}}
-            <a class="chip" href="{{ route('creators.index', array_filter(['category' => $key, 'q' => request('q')])) }}">{{ $label }}</a>
+                 picking a category after typing a query does not drop it.
+                 The href carries a q already in the URL; the script at the
+                 foot of this page syncs in text typed but not submitted. --}}
+            <a class="chip" data-chip-category="{{ $key }}" href="{{ route('creators.index', array_filter(['category' => $key, 'q' => request('q')])) }}">{{ $label }}</a>
         @endforeach
         <a class="chip" href="{{ route('campaigns.index') }}"><x-icon name="film" :size="14" />Ready UGC</a>
         <a class="chip" href="{{ route('campaigns.index') }}"><x-icon name="eye" :size="14" />Pay per view</a>
@@ -120,4 +122,32 @@
         <span>© {{ date('Y') }} TrendStar</span>
     </footer>
 </div>
+<script>
+    // Category chips must carry the search text currently typed in the top
+    // bar, not only a q already in the URL: typed-but-unsubmitted text never
+    // reaches the server, so the server-rendered chip href cannot see it.
+    // Sync each chip's q from the input as the visitor types (and once on
+    // click, for autofill); an empty box removes q, matching the no-search
+    // href. No dependencies.
+    (() => {
+        const input = document.querySelector('.top-search input[name="q"]');
+        const chips = document.querySelectorAll('[data-chip-category]');
+        if (!input || !chips.length) return;
+        const sync = () => {
+            const q = input.value.trim();
+            chips.forEach((chip) => {
+                const url = new URL(chip.href, window.location.origin);
+                if (q) {
+                    url.searchParams.set('q', q);
+                } else {
+                    url.searchParams.delete('q');
+                }
+                chip.href = url.toString();
+            });
+        };
+        input.addEventListener('input', sync);
+        chips.forEach((chip) => chip.addEventListener('click', sync));
+        sync();
+    })();
+</script>
 </x-layouts.base>

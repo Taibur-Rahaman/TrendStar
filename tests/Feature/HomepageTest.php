@@ -80,4 +80,38 @@ class HomepageTest extends TestCase
             $html
         );
     }
+
+    /**
+     * Chip-carry-q fix: typed-but-unsubmitted search text never reaches the
+     * server, so the chip href alone cannot carry it. The homepage must mark
+     * the category chips and ship the script that syncs each chip's q from
+     * the top-bar search input as the visitor types (empty box removes q).
+     */
+    public function test_category_chips_sync_typed_search_text_client_side(): void
+    {
+        $this->seed(DemoMarketplaceSeeder::class);
+
+        $html = $this->get('/')->assertOk()->getContent();
+
+        foreach (array_keys(config('trendstar.categories')) as $category) {
+            $this->assertStringContainsString(
+                'data-chip-category="'.$category.'"',
+                $html,
+                "Category chip {$category} is not marked for typed-search sync."
+            );
+        }
+
+        // The sync reads the top-bar input and rewrites the chip q param.
+        $this->assertStringContainsString(
+            'document.querySelector(\'.top-search input[name="q"]\')',
+            $html
+        );
+        $this->assertStringContainsString(
+            'document.querySelectorAll(\'[data-chip-category]\')',
+            $html
+        );
+        $this->assertStringContainsString("input.addEventListener('input', sync)", $html);
+        $this->assertStringContainsString("url.searchParams.set('q', q)", $html);
+        $this->assertStringContainsString("url.searchParams.delete('q')", $html);
+    }
 }
