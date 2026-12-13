@@ -49,6 +49,7 @@ class SchedulerInventoryTest extends TestCase
             'trendstar:snapshot-social-stats' => '0 2 * * *',
             'trendstar:token-expiry-reminders' => '15 2 * * *',
             'trendstar:refresh-clipping-views' => '30 2 * * *',
+            'trendstar:clipping-hold-check' => '45 2 * * *',
             'trendstar:refresh-trend-scores' => '30 2 * * *',
             'trendstar:smart-match' => '0 2 * * *',
             'clipping:finalize-due' => '0 0 * * *',

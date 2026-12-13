@@ -8,7 +8,7 @@ use Carbon\CarbonInterface;
 /**
  * Time rules for escrow-lite deals (trendstar-plan.md):
  *  - Brand reviews a submitted draft within 72 hours.
- *  - A draft with no flags auto-approves after 48 hours without a response.
+ *  - A draft with no flags auto-approves after 72 hours without a response.
  *  - After approval the payout is held for 7 days, then released.
  */
 final class DealTimeline

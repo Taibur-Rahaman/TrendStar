@@ -48,7 +48,8 @@ class DraftReviewTest extends TestCase
         $deal = $deal->fresh();
         $this->assertSame('draft_submitted', $deal->status);
         $this->assertEquals(CarbonImmutable::parse('2026-12-09 10:00:00', 'UTC'), $deal->draft_review_due_at);
-        $this->assertEquals(CarbonImmutable::parse('2026-12-08 10:00:00', 'UTC'), $deal->auto_approve_at);
+        // WS-5C §5.7: auto-approve is now the same 72h as the review window.
+        $this->assertEquals(CarbonImmutable::parse('2026-12-09 10:00:00', 'UTC'), $deal->auto_approve_at);
         $this->assertDatabaseHas('deal_deliverables', ['deal_id' => $deal->id, 'status' => 'draft_submitted', 'caption' => 'Tasty reel draft']);
     }
 
@@ -105,11 +106,11 @@ class DraftReviewTest extends TestCase
         $this->assertDatabaseHas('deal_addons', ['deal_id' => $deal->id, 'code' => 'extra_revision', 'amount_minor' => 15000]);
     }
 
-    public function test_unflagged_draft_auto_approves_after_48_hours(): void
+    public function test_unflagged_draft_auto_approves_after_72_hours(): void
     {
         [$brand, $creator, $deal] = $this->fundedPair();
         $this->submitDraft($deal);
-        $this->travelTo(now()->addHours(49));
+        $this->travelTo(now()->addHours(73));
 
         $this->artisan('trendstar:auto-approve-drafts')->assertOk();
 
@@ -121,7 +122,7 @@ class DraftReviewTest extends TestCase
         [$brand, $creator, $deal] = $this->fundedPair();
         $this->submitDraft($deal);
         Report::create(['deal_id' => $deal->id, 'reporter_id' => $brand->id, 'reason' => 'Suspicious draft', 'status' => 'open']);
-        $this->travelTo(now()->addHours(49));
+        $this->travelTo(now()->addHours(73));
 
         $this->artisan('trendstar:auto-approve-drafts')->assertOk();
 

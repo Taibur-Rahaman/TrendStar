@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\CreatorProfile;
+use App\Models\SocialStatSnapshot;
 use Illuminate\View\View;
 
 /**
@@ -35,10 +36,54 @@ class CreatorProfileController extends Controller
             return ['date' => $date, 'status' => $saved[$date->toDateString()]->status ?? null];
         });
 
+        [$verifiedAvgViews, $verifiedAvgViewsPlatform] = $this->verifiedAvgViews($creatorProfile);
+
         return view('creators.show', [
             'profile' => $creatorProfile,
             'isOwner' => auth()->id() === $creatorProfile->user_id,
             'availabilityWindow' => $availabilityWindow,
+            'verifiedAvgViews' => $verifiedAvgViews,
+            'verifiedAvgViewsPlatform' => $verifiedAvgViewsPlatform,
         ]);
+    }
+
+    /**
+     * WS-5C §5.12 / G12: the platform-verified headline figure.
+     *
+     * The profile's avg_views_last_10 / avg_views are self-reported. A
+     * connected social account's latest snapshot is platform-measured.
+     * Selection rule: the latest snapshot by snapshot_date across the
+     * creator's currently-connected accounts (status = connected);
+     * ties break by newest row. Only a snapshot with a positive
+     * average counts — a zero/empty snapshot falls back to the
+     * self-reported figure.
+     *
+     * Column note: the nightly sync writes the connected-account
+     * average to `avg_view` (Lane K); `avg_views` is the
+     * bio-verification side's column (Lane B). Prefer `avg_view`,
+     * fall back to `avg_views`.
+     *
+     * @return array{0: int|null, 1: string|null} [verified average, platform label]
+     */
+    private function verifiedAvgViews(CreatorProfile $creatorProfile): array
+    {
+        $snapshot = SocialStatSnapshot::query()
+            ->whereHas('socialAccount', fn ($q) => $q
+                ->where('user_id', $creatorProfile->user_id)
+                ->where('status', 'connected'))
+            ->where(fn ($q) => $q->where('avg_view', '>', 0)->orWhere('avg_views', '>', 0))
+            ->orderByDesc('snapshot_date')
+            ->orderByDesc('id')
+            ->with('socialAccount')
+            ->first();
+
+        if ($snapshot === null) {
+            return [null, null];
+        }
+
+        return [
+            (int) ($snapshot->avg_view ?: $snapshot->avg_views),
+            $snapshot->socialAccount?->platform?->label(),
+        ];
     }
 }

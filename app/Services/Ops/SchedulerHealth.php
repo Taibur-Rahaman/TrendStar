@@ -47,6 +47,7 @@ class SchedulerHealth
         'trendstar:snapshot-social-stats' => 26,
         'trendstar:token-expiry-reminders' => 26,
         'trendstar:refresh-clipping-views' => 26,
+        'trendstar:clipping-hold-check' => 26,
         'trendstar:refresh-trend-scores' => 26,
         'trendstar:smart-match' => 26,
         'clipping:finalize-due' => 26,

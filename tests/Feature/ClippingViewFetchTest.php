@@ -132,6 +132,11 @@ class ClippingViewFetchTest extends TestCase
             {
                 return null;
             }
+
+            public function videoExists(?SocialAccount $account, string $videoId): ?bool
+            {
+                return null;
+            }
         };
 
         $this->travelTo(CarbonImmutable::parse('2026-12-11 10:00:00'));

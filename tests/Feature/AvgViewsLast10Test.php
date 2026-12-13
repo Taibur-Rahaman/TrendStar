@@ -56,6 +56,11 @@ class AvgViewsLast10Test extends TestCase
             {
                 return null;
             }
+
+            public function videoExists(?SocialAccount $account, string $videoId): ?bool
+            {
+                return null;
+            }
         };
 
         return new NightlySnapshotService($client);

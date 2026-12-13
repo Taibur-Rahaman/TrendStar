@@ -3,7 +3,10 @@
     // Public fields only. Phone, email, payout numbers and documents are never loaded into this view.
     $rating = $profile->avg_rating_bps ? $profile->avg_rating_bps / 100 : (float) $profile->rating;
     $completed = max((int) $profile->completed_deals_count, (int) $profile->completed_deals);
-    $avgViews = (int) ($profile->avg_views_last_10 ?: $profile->avg_views);
+    // Headline figure: the platform-verified average when a connected
+    // account has one (WS-5C §5.12 / G12), else the self-reported
+    // profile figure. The source label renders under the number.
+    $avgViews = $verifiedAvgViews ?? (int) ($profile->avg_views_last_10 ?: $profile->avg_views);
     $engagement = $profile->engagement_rate_bps ? $profile->engagement_rate_bps / 100 : (float) $profile->engagement_rate;
     $categories = \App\Support\ProfileOptions::categories();
     $available = (bool) ($profile->available_for_work ?? $profile->is_available);
@@ -47,7 +50,7 @@
             </div>
             <div class="prof-stats cols-3">
                 <div><div class="lbl">Followers</div><div class="v num">{{ \App\Support\Money::compact((int) $profile->followers_count) }}</div></div>
-                <div><div class="lbl">Avg. views, last 10</div><div class="v num">{{ \App\Support\Money::compact($avgViews) }}</div></div>
+                <div><div class="lbl">Avg. views, last 10</div><div class="v num">{{ \App\Support\Money::compact($avgViews) }}</div><div class="xs mute" style="margin-top:2px">@if ($verifiedAvgViews !== null)Verified · {{ $verifiedAvgViewsPlatform }}@else Self-reported @endif</div></div>
                 <div><div class="lbl">Engagement</div><div class="v num">{{ rtrim(rtrim(number_format($engagement, 2), '0'), '.') }}%</div></div>
             </div>
             @if ($profile->audience_age_range || ! empty($profile->audience_locations))

@@ -81,6 +81,55 @@ final class MetaGraphSocialApiClient implements SocialApiClient
     }
 
     /**
+     * Existence check for the hold-check: the same node GET as
+     * fetchVideoViews(), but the answer is exists / gone / unknown.
+     *
+     *  - error 100 or 33 ("unsupported get request": the node is gone
+     *    or was never a video the token can see) → false;
+     *  - error 190 (dead Page token) → null AND markTokenInvalid(190),
+     *    exactly as fetchVideoViews() does — a dead token is unknown,
+     *    not a deletion;
+     *  - any other error → null (unknown, no action);
+     *  - success (any node body) → true.
+     */
+    public function videoExists(?SocialAccount $account, string $videoId): ?bool
+    {
+        if ($videoId === '' || ! preg_match('/^[A-Za-z0-9_-]+$/', $videoId)) {
+            return null;
+        }
+
+        $token = $account?->access_token;
+
+        if (! is_string($token) || $token === '') {
+            return null;
+        }
+
+        $response = Http::timeout(15)->get(
+            'https://graph.facebook.com/'.self::API_VERSION.'/'.rawurlencode($videoId),
+            [
+                'fields' => 'views,post_views',
+                'access_token' => $token,
+            ],
+        );
+
+        if (! $response->successful()) {
+            $code = (int) $response->json('error.code');
+
+            if ($code === 100 || $code === 33) {
+                return false;
+            }
+
+            if ($code === 190) {
+                $account?->markTokenInvalid(190);
+            }
+
+            return null;
+        }
+
+        return true;
+    }
+
+    /**
      * Second figure (WS-1, plan §5.2): `total_video_views` (plays ≥3s,
      * lifetime) from video_insights.
      *

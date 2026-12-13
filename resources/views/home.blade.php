@@ -5,7 +5,9 @@
     <nav class="chips" aria-label="Categories">
         <a class="chip {{ request('category') ? '' : 'on' }}" href="{{ route('home') }}">All</a>
         @foreach (config('trendstar.categories') as $key => $label)
-            <a class="chip" href="{{ route('creators.index', ['category' => $key]) }}">{{ $label }}</a>
+            {{-- WS-5C §5.12: keep the typed search text on the chip link, so
+                 picking a category after typing a query does not drop it. --}}
+            <a class="chip" href="{{ route('creators.index', array_filter(['category' => $key, 'q' => request('q')])) }}">{{ $label }}</a>
         @endforeach
         <a class="chip" href="{{ route('campaigns.index') }}"><x-icon name="film" :size="14" />Ready UGC</a>
         <a class="chip" href="{{ route('campaigns.index') }}"><x-icon name="eye" :size="14" />Pay per view</a>

@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 /**
  * Draft upload / review / revision / final link / auto-approve.
- * - Brand reviews within 72h; unflagged drafts auto-approve after 48h.
+ * - Brand reviews within 72h; unflagged drafts auto-approve after 72h.
  * - 2 revision rounds free; round 3+ needs a fee (min BDT 100) that joins the deal amount.
  * - A "flag" is an open report on the deal or any of its chat messages.
  */

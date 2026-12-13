@@ -33,9 +33,9 @@ use Tests\TestCase;
  * spans the card. Same real figures, no new data, no invented
  * numbers.
  *
- * The 72h vs 48h draft-review copy contradiction is NOT in scope
- * (owner decision pending) — both values are pinned here as
- * unchanged, not resolved.
+ * WS-5C §5.7 resolved the 72h vs 48h draft-review copy contradiction
+ * (PM decision: both windows are 72h) — both values are pinned here
+ * as 72h.
  */
 class DashboardCosmeticTest extends TestCase
 {
@@ -118,13 +118,13 @@ class DashboardCosmeticTest extends TestCase
         $this->assertOrdered($html, [
             '<h3>Platform rules</h3>',
             'Draft review window',
-            'Unflagged drafts auto-approve after 48h.',
+            'Unflagged drafts auto-approve after 72h.',
         ]);
 
-        // Values unchanged — the 72h vs 48h contradiction is NOT
-        // resolved here (owner decision pending); both lines stay.
+        // WS-5C §5.7: review window and auto-approve are both 72h now —
+        // the old 48h auto-approve contradicted the 72h review window.
         $this->assertStringContainsString('72h', $html);
-        $this->assertStringContainsString('48h', $html);
+        $this->assertStringNotContainsString('48h', $html);
         $this->assertStringContainsString('Platform fee for brands', $html);
     }
 

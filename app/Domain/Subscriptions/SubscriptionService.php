@@ -2,6 +2,7 @@
 
 namespace App\Domain\Subscriptions;
 
+use App\Enums\Mode;
 use App\Models\Subscription;
 use App\Models\SubscriptionPayment;
 use App\Models\User;
@@ -25,6 +26,16 @@ final class SubscriptionService
      */
     public function subscribe(User $user, SubscriptionPlan $plan, array $meta = []): Subscription
     {
+        // G21 (WS-5): CreatorBoost is a creator-only plan. The index view
+        // only hides it in Brand mode, so enforce it here — a direct POST
+        // in Brand mode must not be able to subscribe. BrandPro and
+        // SponsorPremium have no mode restriction. Forward-looking only:
+        // subscriptions created before this guard are unaffected. A null
+        // active_mode reads as Creator, matching the rest of the app.
+        if ($plan === SubscriptionPlan::CreatorBoost && ($user->active_mode ?? Mode::Creator) !== Mode::Creator) {
+            throw new InvalidArgumentException('Creator Boost is only available in Creator mode.');
+        }
+
         if ($user->hasActiveSubscription($plan)) {
             throw new InvalidArgumentException("You already have an active {$plan->label()} subscription.");
         }

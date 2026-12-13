@@ -1,4 +1,4 @@
-<x-app-shell title="New issue" active="Support">
+<x-app-shell title="New issue" active="CRM">
     <div class="hd"><div><div class="lbl">Brand · {{ $brand->company_name }}</div><h1 style="margin-top:4px">New support issue</h1></div></div>
     <div class="glass panel" style="margin-top:16px;max-width:640px">
         <form method="post" action="{{ route('brand.crm.store') }}" novalidate>

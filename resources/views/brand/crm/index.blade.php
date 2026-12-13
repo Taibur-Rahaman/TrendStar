@@ -1,5 +1,5 @@
-<x-app-shell title="Support" active="Support">
-    <div class="hd"><div><div class="lbl">Brand · {{ $brand->company_name }}</div><h1 style="margin-top:4px">Support issues</h1></div>
+<x-app-shell title="CRM" active="CRM">
+    <div class="hd"><div><div class="lbl">Brand · {{ $brand->company_name }}</div><h1 style="margin-top:4px">CRM issues</h1></div>
     <a class="btn or" href="{{ route('brand.crm.create') }}"><x-icon name="plus" :size="16" />New issue</a></div>
 
     <div class="glass panel" style="margin-top:16px">

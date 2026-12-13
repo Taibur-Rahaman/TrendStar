@@ -26,7 +26,7 @@ class CrmIssueTest extends TestCase
 
         $this->actingAs($user)->get('/brand/crm')
             ->assertOk()
-            ->assertSee('Support needs a brand profile');
+            ->assertSee('CRM needs a brand profile');
     }
 
     public function test_brand_creates_an_issue_with_history_entry(): void
@@ -81,7 +81,7 @@ class CrmIssueTest extends TestCase
 
         $this->actingAs($user)->get('/brand/crm?status=open')
             ->assertOk()
-            ->assertSee('Support issues')
+            ->assertSee('CRM issues')
             ->assertSee('Open one')
             ->assertDontSee('Closed one');
     }

@@ -1,4 +1,4 @@
-<x-layouts.base title="Support issue">
+<x-layouts.base title="CRM issue">
 <header class="top">
     <x-logo />
     <span class="pill" style="background:#0E0E12;color:#fff;height:24px"><x-icon name="shield" :size="14" />Admin console</span>

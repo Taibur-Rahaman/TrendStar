@@ -37,6 +37,10 @@ $track(Schedule::command('trendstar:token-expiry-reminders')->dailyAt('02:15')->
 // Facebook view fetch (DESIGN.md §8.7): refresh posted clipping deals'
 // resolved videos daily, after the 02:00 account snapshot.
 $track(Schedule::command('trendstar:refresh-clipping-views')->dailyAt('02:30')->timezone('Asia/Dhaka'), 'trendstar:refresh-clipping-views');
+// WS-5A (G8): daily hold-check for finalized clipping deals, after the
+// 02:30 view refresh — the video must still exist with views >= counted
+// before the 7-day hold releases its payout.
+$track(Schedule::command('trendstar:clipping-hold-check')->dailyAt('02:45')->timezone('Asia/Dhaka'), 'trendstar:clipping-hold-check');
 $track(Schedule::command('trendstar:refresh-trend-scores')->dailyAt('02:30')->timezone('Asia/Dhaka'), 'trendstar:refresh-trend-scores');
 
 // Lane F: finalize clipping deals whose 30-day window ended (daily),

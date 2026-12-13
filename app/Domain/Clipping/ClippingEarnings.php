@@ -33,7 +33,16 @@ final class ClippingEarnings
         return CarbonImmutable::instance($deal->posted_at)->addDays(self::windowDays());
     }
 
-    /** Latest in-window snapshot total, or 0 when nothing was counted. */
+    /**
+     * Latest in-window snapshot total, or 0 when nothing was counted.
+     *
+     * API snapshots are preferred over manual ones: the latest in-window
+     * snapshot with source 'api' wins over any manual snapshot, however
+     * new the manual one is — the platform's own count is the honest
+     * figure. The latest manual snapshot counts only when no API snapshot
+     * exists in the window. The deletion cutoff (read_at <= min(window
+     * end, video_deleted_at)) applies to both sources.
+     */
     public static function countedViews(ClippingDeal $deal, ?CarbonInterface $now = null): int
     {
         if ($deal->posted_at === null) {
@@ -51,9 +60,16 @@ final class ClippingEarnings
         $snapshot = $deal->snapshots()
             ->where('read_at', '>=', $start)
             ->where('read_at', '<=', $end)
+            ->where('source', 'api')
             ->orderBy('read_at', 'desc')
             ->orderBy('id', 'desc')
-            ->first();
+            ->first()
+            ?? $deal->snapshots()
+                ->where('read_at', '>=', $start)
+                ->where('read_at', '<=', $end)
+                ->orderBy('read_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->first();
 
         return $snapshot ? (int) $snapshot->views_total : 0;
     }

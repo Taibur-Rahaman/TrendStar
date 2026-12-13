@@ -1,4 +1,4 @@
-<x-layouts.base title="Support issues">
+<x-layouts.base title="CRM issues">
 <header class="top">
     <x-logo />
     <span class="pill" style="background:#0E0E12;color:#fff;height:24px"><x-icon name="shield" :size="14" />Admin console</span>
@@ -7,7 +7,7 @@
     <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="btn gh sm" type="submit"><x-icon name="log-out" :size="14" />Sign out</button></form>
 </header>
 <div class="wrap" style="padding-top:28px;padding-bottom:48px">
-    <div class="hd"><div><div class="lbl">Admin</div><h1 style="margin-top:4px">Support issues</h1></div></div>
+    <div class="hd"><div><div class="lbl">Admin</div><h1 style="margin-top:4px">CRM issues</h1></div></div>
     @include('admin.partials.nav')
     <x-flash />
     <div class="glass panel" style="margin-top:16px">

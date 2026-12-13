@@ -2,7 +2,7 @@
     $adminNav = [
         ['layout-dashboard', 'Overview', route('admin.dashboard')],
         ['shield-check', 'Verification queue', route('admin.verification.index')],
-        ['message-square', 'Support issues', route('admin.crm.index')],
+        ['message-square', 'CRM issues', route('admin.crm.index')],
         ['shield', 'Disputes', route('admin.disputes.index')],
         ['trending-up', 'Monitor', route('admin.monitor.index')],
         ['star', 'Reviews', route('admin.reviews.index')],

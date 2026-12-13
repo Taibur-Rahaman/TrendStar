@@ -71,6 +71,46 @@ final class YoutubeApiClient implements SocialApiClient
         return is_numeric($viewCount) ? (int) $viewCount : null;
     }
 
+    /**
+     * Existence check for the hold-check: a successful response with no
+     * items means the video is private / unlisted / deleted /
+     * nonexistent — confirmed gone (false). A non-successful response
+     * (quota / key error) is unknown (null). Items present → true.
+     */
+    public function videoExists(?SocialAccount $account, string $videoId): ?bool
+    {
+        if ($videoId === '' || ! preg_match('/^[A-Za-z0-9_-]+$/', $videoId)) {
+            return null;
+        }
+
+        $apiKey = config('services.youtube.api_key');
+
+        if (! is_string($apiKey) || $apiKey === '') {
+            return null;
+        }
+
+        $response = Http::timeout(15)->get(
+            'https://www.googleapis.com/youtube/v3/videos',
+            [
+                'part' => 'statistics',
+                'id' => $videoId,
+                'key' => $apiKey,
+            ],
+        );
+
+        if (! $response->successful()) {
+            return null;
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data) || ! isset($data['items']) || ! is_array($data['items'])) {
+            return null;
+        }
+
+        return count($data['items']) > 0;
+    }
+
     public function fetchTotalVideoViews(?SocialAccount $account, string $videoId): ?int
     {
         // YouTube statistics expose a single official figure (viewCount);

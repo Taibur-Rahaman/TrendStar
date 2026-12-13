@@ -19,11 +19,11 @@
             ? ['profile', 'Profile', 'briefcase', 'Brand profile', route('brand.profile.edit')]
             : ['profile', 'Profile', 'user', 'My profile', route('creator.profile.edit')],
         $isBrand
-            ? ['support', 'Profile', 'message-square', 'Support', route('brand.crm.index')]
+            ? ['support', 'Profile', 'message-square', 'CRM', route('brand.crm.index')]
             : ['verification', 'Profile', 'shield-check', 'Verification', route('creator.bio.index')],
         $isBrand
             ? ['disputes', 'Profile', 'shield', 'Disputes', route('brand.disputes.index')]
-            : ['support', 'Profile', 'message-square', 'Support', route('creator.crm.index')],
+            : ['support', 'Profile', 'message-square', 'CRM', route('creator.crm.index')],
         ['invite', 'Earn', 'gift', 'Invite & Earn', route('invite.index')],
     ];
     // Brief 8c light view: joined through an invite link with no profile

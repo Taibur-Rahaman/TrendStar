@@ -30,6 +30,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Concerns\BuildsDeals;
 use Tests\TestCase;
@@ -146,6 +147,28 @@ class SecurityFixesTest extends TestCase
 
         $this->actingAs($brand)->patch(route('deals.payout.update', $deal), $this->p2pPayload())->assertRedirect(route('deals.payout', $deal));
         $this->assertSame('p2p', $deal->fresh()->payout_method);
+    }
+
+    public function test_payout_rail_change_is_logged_with_deal_and_actor(): void
+    {
+        [$brand, $creator] = [$this->makeUser('Brand', 'b@example.com', Mode::Brand), $this->makeUser('Creator', 'c@example.com', Mode::Creator)];
+        $deal = $this->hireDeal($this->applyTo($creator, $this->makeCampaign($brand)));
+
+        Log::spy();
+
+        // A refused switch logs nothing — the creator cannot switch the rail.
+        $this->actingAs($creator)->patch(route('deals.payout.update', $deal), $this->p2pPayload())->assertForbidden();
+        Log::shouldNotHaveReceived('info', ['deal.payout_rail_changed', \Mockery::any()]);
+
+        // A successful switch logs the money decision with deal + actor.
+        $this->actingAs($brand)->patch(route('deals.payout.update', $deal), $this->p2pPayload())->assertRedirect(route('deals.payout', $deal));
+        Log::shouldHaveReceived('info', ['deal.payout_rail_changed', \Mockery::on(
+            fn (array $context): bool => $context['deal_id'] === $deal->id
+                && $context['actor_user_id'] === $brand->id
+                && $context['previous_method'] === 'escrow'
+                && $context['method'] === 'p2p'
+                && $context['channel'] === 'wise'
+        )]);
     }
 
     public function test_payout_rail_is_locked_once_the_deal_is_funded(): void

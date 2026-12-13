@@ -49,8 +49,6 @@
                 <form method="post" action="{{ route('clipping.snapshots.store', $clipping) }}">@csrf
                     <div class="fld"><label for="views_total">Total views</label>
                         <input class="inp" id="views_total" name="views_total" type="number" min="0" step="1" required></div>
-                    <div class="fld"><label for="source">Source</label>
-                        <select class="inp" id="source" name="source"><option value="api">API</option><option value="manual">Manual</option></select></div>
                     <button class="btn or" type="submit">Record snapshot</button>
                 </form>
             </div>
@@ -61,7 +59,7 @@
         <h3>View snapshots</h3>
         @forelse ($clipping->snapshots->sortByDesc('read_at') as $snapshot)
             <div class="row gap10" style="justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)">
-                <span>{{ number_format((int) $snapshot->views_total) }} views · {{ $snapshot->source }}</span>
+                <span>{{ number_format((int) $snapshot->views_total) }} views · {{ $snapshot->source === 'api' ? 'API' : 'Manual entry' }}</span>
                 <span class="xs mute">{{ $snapshot->read_at->format('M j, Y H:i') }}</span>
             </div>
         @empty

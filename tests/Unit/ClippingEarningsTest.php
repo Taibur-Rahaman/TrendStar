@@ -89,6 +89,47 @@ class ClippingEarningsTest extends TestCase
         $this->assertSame(0, ClippingEarnings::earningsMinor($clipping));
     }
 
+    // -- WS-5A (A2): API snapshots are preferred over manual ones --------
+
+    public function test_latest_api_snapshot_wins_over_a_newer_manual_snapshot(): void
+    {
+        $clipping = $this->clippingDeal(postedAt: '2026-12-06 10:00:00');
+        // Older API count, newer manual count: the platform's own figure wins.
+        $clipping->snapshots()->create(['views_total' => 4500, 'read_at' => '2026-12-10 10:00:00', 'source' => 'api']);
+        $clipping->snapshots()->create(['views_total' => 9000, 'read_at' => '2026-12-20 10:00:00', 'source' => 'manual']);
+
+        $this->assertSame(4500, ClippingEarnings::countedViews($clipping));
+    }
+
+    public function test_latest_manual_snapshot_wins_when_no_api_snapshot_exists(): void
+    {
+        $clipping = $this->clippingDeal(postedAt: '2026-12-06 10:00:00');
+        $clipping->snapshots()->create(['views_total' => 1000, 'read_at' => '2026-12-10 10:00:00', 'source' => 'manual']);
+        $clipping->snapshots()->create(['views_total' => 4500, 'read_at' => '2026-12-20 10:00:00', 'source' => 'manual']);
+
+        $this->assertSame(4500, ClippingEarnings::countedViews($clipping));
+    }
+
+    public function test_api_preference_respects_the_deletion_cutoff_for_both_sources(): void
+    {
+        $clipping = $this->clippingDeal(postedAt: '2026-12-06 10:00:00', deletedAt: '2026-12-16 10:00:00');
+        // API snapshot after deletion: never counted, even though it is API.
+        $clipping->snapshots()->create(['views_total' => 8000, 'read_at' => '2026-12-20 10:00:00', 'source' => 'api']);
+        // Manual snapshot before deletion: counted (no API snapshot in the cut-off window).
+        $clipping->snapshots()->create(['views_total' => 2000, 'read_at' => '2026-12-10 10:00:00', 'source' => 'manual']);
+
+        $this->assertSame(2000, ClippingEarnings::countedViews($clipping));
+    }
+
+    public function test_api_snapshot_before_deletion_still_wins_over_a_newer_manual_one(): void
+    {
+        $clipping = $this->clippingDeal(postedAt: '2026-12-06 10:00:00', deletedAt: '2026-12-16 10:00:00');
+        $clipping->snapshots()->create(['views_total' => 1500, 'read_at' => '2026-12-10 10:00:00', 'source' => 'api']);
+        $clipping->snapshots()->create(['views_total' => 8000, 'read_at' => '2026-12-12 10:00:00', 'source' => 'manual']);
+
+        $this->assertSame(1500, ClippingEarnings::countedViews($clipping));
+    }
+
     private function clippingDeal(string $postedAt, ?string $deletedAt = null, int $rateMinor = 1200, int $budgetMinor = 1_000_000): ClippingDeal
     {
         $brand = User::create(['name' => 'Brand', 'email' => 'b@example.com', 'password' => 'secret123A']);

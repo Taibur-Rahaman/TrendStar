@@ -14,6 +14,7 @@ use App\Models\ClippingDeal;
 use App\Models\ClippingViewSnapshot;
 use App\Models\Deal;
 use App\Models\EscrowHold;
+use App\Models\Payout;
 use App\Models\User;
 use App\Models\WalletLedgerEntry;
 use Carbon\CarbonImmutable;
@@ -228,6 +229,18 @@ final class ClippingDealService
      * Earnings are capped at budget; 30% commission, 10% cashback from the
      * creator's 2nd deal of the month (clipping counts toward the monthly
      * count). Deal -> in_hold, payout release = +7 days.
+     *
+     * M3-completion (WS-5A): fund() already charged the gateway, created
+     * the EscrowHold and wrote the ledger entry — finalize() must finish
+     * the money side the same way EscrowService::finaliseApproval() does:
+     * stamp release_at = payout_release_at on the deal's escrow holds (so
+     * EscrowService::releaseDue() can release them), queue a Payout for
+     * the creator's net, and refund the unspent budget (budget - earnings)
+     * to the brand's ledger. The gateway fee charged at funding is NOT
+     * refunded, same as EscrowService::refundDeal — the ledger credit is
+     * the book-of-record refund; any gateway/bank reversal is an ops
+     * follow-up outside code. No payout row is created when the creator
+     * net is 0, and no refund is recorded when earnings == budget.
      */
     public function finalize(ClippingDeal $clipping, ?CarbonInterface $now = null): ?Deal
     {
@@ -266,6 +279,28 @@ final class ClippingDealService
                 'approved_at' => $now,
                 'payout_release_at' => DealTimeline::payoutReleaseAt($now),
             ])->save();
+
+            $releaseAt = $deal->payout_release_at;
+
+            foreach ($deal->escrowHolds as $hold) {
+                $hold->forceFill(['release_at' => $releaseAt])->save();
+            }
+
+            if ($split->creatorNetMinor > 0) {
+                Payout::create([
+                    'deal_id' => $deal->id,
+                    'user_id' => $deal->creator_user_id,
+                    'amount_minor' => $split->creatorNetMinor,
+                    'status' => 'queued',
+                    'hold_release_at' => $releaseAt,
+                ]);
+            }
+
+            $refundMinor = (int) $clipping->budget_minor - $earnings;
+
+            if ($refundMinor > 0) {
+                WalletLedgerEntry::record($deal->brand, 'refund', $refundMinor, $deal, $deal->reference);
+            }
 
             return $deal->fresh();
         });

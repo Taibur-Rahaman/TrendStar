@@ -37,4 +37,17 @@ interface SocialApiClient
      * Meta only: `total_video_views` (≥3s plays) from video_insights.
      */
     public function fetchTotalVideoViews(?SocialAccount $account, string $videoId): ?int;
+
+    /**
+     * Does this video still exist on the platform? Used by the daily
+     * clipping hold-check (ClippingHoldCheckService) — verification
+     * only, never a view count.
+     *
+     *  - true: the platform confirms the video exists;
+     *  - false: the platform confirms it is gone (deleted / removed);
+     *  - null: unknown — API error, unconfigured client, no access, or
+     *    any other failure. Callers treat null as "no action", never as
+     *    gone and never as exists.
+     */
+    public function videoExists(?SocialAccount $account, string $videoId): ?bool;
 }

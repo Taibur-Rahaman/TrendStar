@@ -1,5 +1,5 @@
-<x-app-shell title="Issue" active="Support">
-    <div class="hd"><div><div class="lbl">Support · {{ \App\Domain\Crm\CrmIssueStatus::label($issue->status) }}</div><h1 style="margin-top:4px">{{ $issue->title }}</h1></div>
+<x-app-shell title="Issue" active="CRM">
+    <div class="hd"><div><div class="lbl">CRM · {{ \App\Domain\Crm\CrmIssueStatus::label($issue->status) }}</div><h1 style="margin-top:4px">{{ $issue->title }}</h1></div>
     <a class="btn gh" href="{{ route('creator.crm.index') }}">All issues</a></div>
 
     <div class="glass panel" style="margin-top:16px;max-width:720px">

@@ -24,6 +24,15 @@ final class BulkHireService
      */
     public function hire(Campaign $campaign, array $creatorUserIds, int $amountMinorPerCreator, array $deliverables = []): array
     {
+        // WS-5C §5.11: bulk hire does not apply to clipping campaigns —
+        // each clipping applicant is hired one by one through the clipping
+        // flow (Deal source=clipping + ClippingDeal). Checked first, before
+        // the minimum-creators check and before the is_bulk_hire flag is
+        // set, so a rejected call leaves the campaign untouched.
+        if ($campaign->is_clipping) {
+            throw new InvalidArgumentException('Bulk hire does not apply to clipping campaigns — hire applicants one by one.');
+        }
+
         $creatorUserIds = array_values(array_unique($creatorUserIds));
         $minimum = (int) config('trendstar.bulk_hire.minimum_creators');
 

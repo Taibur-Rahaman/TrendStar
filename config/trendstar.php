@@ -41,7 +41,9 @@ return [
     'draft_review_hours' => 72,
 
     // A draft with no flags auto-approves after this many hours without a response.
-    'draft_auto_approve_hours' => 48,
+    // WS-5C §5.7 (PM decision): same 72h as the review window — the old 48h
+    // auto-approve contradicted the 72h review window.
+    'draft_auto_approve_hours' => 72,
 
     // Blind reviews publish together when both are in, or after this many
     // days for a single review. Interpretation (no number in the plan):

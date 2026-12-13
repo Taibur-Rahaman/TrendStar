@@ -20,10 +20,10 @@ class SubscriptionController extends Controller
 
         return view('subscriptions.index', [
             'plans' => SubscriptionPlan::cases(),
-            // Creator Boost is a creator-only plan: a brand account sees
-            // no value in it, so the view hides it in Brand mode. store()
-            // is unchanged (see the audit-fixes report) — eligibility is a
-            // separate decision tied to the separate-accounts brief.
+            // Creator Boost is a creator-only plan: the view hides it in
+            // Brand mode, and SubscriptionService::subscribe() enforces it
+            // server-side (G21, WS-5), so a direct POST in Brand mode is
+            // rejected too. BrandPro and SponsorPremium render in both modes.
             'isBrand' => ($user->active_mode ?? Mode::Creator) === Mode::Brand,
             'subscriptions' => $user->subscriptions()->latest()->get(),
             'categories' => config('trendstar.categories'),

@@ -52,4 +52,10 @@ final class SandboxSocialApiClient implements SocialApiClient
 
         return max(0, $views - (crc32($videoId.'|total') % 500));
     }
+
+    /** Sandbox fixture: the video always exists (there is no real platform to ask). */
+    public function videoExists(?SocialAccount $account, string $videoId): ?bool
+    {
+        return true;
+    }
 }

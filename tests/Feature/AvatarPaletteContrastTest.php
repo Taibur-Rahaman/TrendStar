@@ -6,34 +6,42 @@ use Illuminate\Support\Facades\Blade;
 use Tests\TestCase;
 
 /**
- * Avatar palette contrast (audit, round 2): two palette seeds were too
- * light for the white initials (.av sets color:#fff) — lime #65A30D
- * (~3.1:1) and amber #CA8A04 (~2.9:1). They were darkened to #3F6212
- * (~7.1:1) and #A16207 (~4.9:1). Pin: the two fixed seeds meet WCAG AA
- * (>= 4.5:1 vs white), every seed still renders a background, and the
- * other eight entries are unchanged.
+ * Avatar palette contrast (audit, round 2 + WS-5C §5.10): two palette
+ * seeds were too light for the white initials (.av sets color:#fff) —
+ * lime #65A30D (~3.1:1) and amber #CA8A04 (~2.9:1). They were darkened
+ * to #3F6212 (~7.1:1) and #A16207 (~4.9:1).
  *
- * NOTE: a full-palette WCAG audit finds six more seeds below 4.5:1
- * (#E8743B ~3.0, #3B82F6 ~3.7, #8B5CF6 ~4.2, #0EA5A4 ~3.0, #6366F1
- * ~4.5, #EA580C ~3.6). They are out of scope for this patch (task:
- * fix the two flagged seeds, keep the rest unchanged); the
- * unchanged-entries test below records them exactly so any future
- * recolouring is a deliberate decision, not drift.
+ * WS-5C §5.10 darkened the six remaining sub-4.5:1 seeds the same way
+ * (Tailwind -700 shades; seed 9 takes orange-800 so the two oranges
+ * stay distinguishable):
+ *   #E8743B (~3.0) -> #C2410C (~5.2), #3B82F6 (~3.7) -> #1D4ED8 (~6.7),
+ *   #8B5CF6 (~4.2) -> #6D28D9 (~7.1), #0EA5A4 (~3.0) -> #0F766E (~5.5),
+ *   #6366F1 (~4.5) -> #4338CA (~7.9), #EA580C (~3.6) -> #9A3412 (~7.3).
+ * Only #DB2777 (~4.6:1) was already above the bar and is unchanged.
+ *
+ * Pin: every seed meets WCAG AA (>= 4.5:1 vs white) and the full
+ * palette is recorded exactly, so any future recolouring is a
+ * deliberate decision, not drift.
  */
 class AvatarPaletteContrastTest extends TestCase
 {
-    /** Seeds 5 and 7 after the fix, with their WCAG contrast vs white. */
-    private const FIXED = [5 => '#3F6212', 7 => '#A16207'];
-
-    /** The eight entries this patch must not change. */
-    private const UNCHANGED = [
-        0 => '#E8743B', 1 => '#3B82F6', 2 => '#8B5CF6', 3 => '#0EA5A4',
-        4 => '#DB2777', 6 => '#0F172A', 8 => '#6366F1', 9 => '#EA580C',
+    /** The full palette, in seed order, with WCAG contrast vs white. */
+    private const PALETTE = [
+        0 => '#C2410C', // ~5.2
+        1 => '#1D4ED8', // ~6.7
+        2 => '#6D28D9', // ~7.1
+        3 => '#0F766E', // ~5.5
+        4 => '#DB2777', // ~4.6 (unchanged — already above the bar)
+        5 => '#3F6212', // ~7.1
+        6 => '#0F172A', // ~17.9
+        7 => '#A16207', // ~4.9
+        8 => '#4338CA', // ~7.9
+        9 => '#9A3412', // ~7.3
     ];
 
-    public function test_fixed_seeds_meet_wcag_aa_with_white_initials(): void
+    public function test_all_seeds_meet_wcag_aa_with_white_initials(): void
     {
-        foreach (self::FIXED as $seed => $hex) {
+        foreach (self::PALETTE as $seed => $hex) {
             $html = Blade::render('<x-avatar initials="AB" :seed="'.$seed.'" />');
 
             $this->assertStringContainsString('background:'.$hex, $html);
@@ -54,9 +62,9 @@ class AvatarPaletteContrastTest extends TestCase
         }
     }
 
-    public function test_other_palette_entries_unchanged(): void
+    public function test_palette_entries_unchanged(): void
     {
-        foreach (self::UNCHANGED as $seed => $hex) {
+        foreach (self::PALETTE as $seed => $hex) {
             $html = Blade::render('<x-avatar initials="AB" :seed="'.$seed.'" />');
 
             $this->assertStringContainsString('background:'.$hex, $html, "Seed {$seed} changed from {$hex}.");

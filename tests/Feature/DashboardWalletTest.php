@@ -30,8 +30,8 @@ use Tests\TestCase;
  * These tests therefore PIN the wallet markup and classes the ?v=2
  * stylesheet styles, so a future regression is caught. All figures come
  * from real records — nothing here invents a number. The 72h vs 48h
- * draft-review copy contradiction is NOT in scope (owner decision
- * pending) and is deliberately not asserted here.
+ * draft-review copy contradiction was resolved by WS-5C §5.7 (both
+ * windows 72h) and is deliberately not asserted here.
  */
 class DashboardWalletTest extends TestCase
 {

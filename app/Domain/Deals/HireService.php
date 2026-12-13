@@ -2,13 +2,15 @@
 
 namespace App\Domain\Deals;
 
+use App\Domain\Clipping\ClippingDealService;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Models\CampaignApplication;
 use App\Models\Deal;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
-/** Hire an applicant: deal + add-ons + milestones + deliverables + deal chat. */
+/** Hire an applicant: deal + add-ons + milestones + deliverables + deal chat.
+ * Clipping campaigns delegate to ClippingDealService instead (WS-5C §5.11). */
 final class HireService
 {
     /**
@@ -25,6 +27,21 @@ final class HireService
         }
         if (in_array($application->status, ['hired', 'rejected'], true)) {
             throw new InvalidArgumentException('This application can no longer be hired.');
+        }
+
+        if ($campaign->is_clipping) {
+            // WS-5C §5.11: the campaign type determines the deal type. A
+            // clipping campaign hires through the clipping flow (Deal
+            // source=clipping + ClippingDeal row) — never a regular deal
+            // with add-ons, milestones or deliverables. A clipping deal's
+            // amount is the campaign budget, so add-ons cannot be honoured:
+            // supplying any is rejected rather than silently dropped.
+            // Milestone mode is ignored — clipping deals have no milestones.
+            if ($addons !== []) {
+                throw new InvalidArgumentException('Add-ons do not apply to clipping campaigns.');
+            }
+
+            return app(ClippingDealService::class)->hire($campaign, $application);
         }
 
         $baseMinor = (int) $application->quoted_rate_minor;

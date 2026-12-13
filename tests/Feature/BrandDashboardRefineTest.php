@@ -86,7 +86,7 @@ class BrandDashboardRefineTest extends TestCase
             ->assertSee('0%', false)
             ->assertSee('Draft review window', false)
             ->assertSee('72h', false)
-            ->assertSee('Unflagged drafts auto-approve after 48h.', false);
+            ->assertSee('Unflagged drafts auto-approve after 72h.', false);
     }
 
     public function test_brand_dashboard_shows_setup_banner_only_when_profile_is_missing(): void

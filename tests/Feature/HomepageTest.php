@@ -48,4 +48,36 @@ class HomepageTest extends TestCase
             ->assertSee('Tanvir Hasan')
             ->assertDontSee('Raisa Karim');
     }
+
+    /** WS-5C §5.12: category chips keep the typed search text. */
+    public function test_category_chips_carry_the_typed_search_text(): void
+    {
+        $this->seed(DemoMarketplaceSeeder::class);
+
+        $html = $this->get('/?q=foo')->assertOk()->getContent();
+
+        foreach (array_keys(config('trendstar.categories')) as $category) {
+            $this->assertStringContainsString(
+                'href="'.e(route('creators.index', ['category' => $category, 'q' => 'foo'])).'"',
+                $html,
+                "Category chip {$category} drops the search text."
+            );
+        }
+
+        // The "All" chip and the campaign chips are unchanged.
+        $this->assertStringContainsString('href="'.route('home').'"', $html);
+    }
+
+    /** WS-5C §5.12: with no search typed, chips carry no q parameter. */
+    public function test_category_chips_without_a_search_have_no_q_param(): void
+    {
+        $this->seed(DemoMarketplaceSeeder::class);
+
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString(
+            'href="'.e(route('creators.index', ['category' => 'food'])).'"',
+            $html
+        );
+    }
 }

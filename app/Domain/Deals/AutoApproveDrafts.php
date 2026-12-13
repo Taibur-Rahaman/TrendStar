@@ -5,7 +5,7 @@ namespace App\Domain\Deals;
 use App\Models\Deal;
 
 /**
- * Auto-Approve (48h): a submitted draft auto-approves once its
+ * Auto-Approve (72h): a submitted draft auto-approves once its
  * auto_approve_at has passed — unless the deal is flagged or any
  * deliverable is in revision_requested. Auto-approval calls
  * Deal::markApproved(), so it still starts the 7-day payout hold.

@@ -21,7 +21,7 @@ class AvatarBackgroundTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'style="'));
         $this->assertStringContainsString('width:96px;height:96px;font-size:28px', $html);
-        $this->assertStringContainsString('background:#3B82F6', $html);
+        $this->assertStringContainsString('background:#1D4ED8', $html);
         $this->assertStringContainsString('>DQ<', $html);
     }
 
@@ -30,7 +30,7 @@ class AvatarBackgroundTest extends TestCase
         $html = Blade::render('<x-avatar initials="NJ" :seed="0" />');
 
         $this->assertSame(1, substr_count($html, 'style="'));
-        $this->assertStringContainsString('background:#E8743B', $html);
+        $this->assertStringContainsString('background:#C2410C', $html);
     }
 
     public function test_background_survives_border_radius_caller_style(): void
@@ -39,7 +39,7 @@ class AvatarBackgroundTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'style="'));
         $this->assertStringContainsString('border-radius:20px', $html);
-        $this->assertStringContainsString('background:#3B82F6', $html);
+        $this->assertStringContainsString('background:#1D4ED8', $html);
     }
 
     public function test_seed_wraps_around_the_palette(): void
@@ -47,6 +47,6 @@ class AvatarBackgroundTest extends TestCase
         // Seed 11 -> palette[1] again (10 colours).
         $html = Blade::render('<x-avatar initials="AB" :seed="11" />');
 
-        $this->assertStringContainsString('background:#3B82F6', $html);
+        $this->assertStringContainsString('background:#1D4ED8', $html);
     }
 }

@@ -12,7 +12,13 @@ class ClippingSnapshotController extends Controller
 {
     public function __construct(private readonly ClippingDealService $service) {}
 
-    /** Record a view snapshot (api / manual + read_at). Out-of-window snapshots are stored but never counted. */
+    /**
+     * Record a view snapshot. This endpoint IS manual entry, so the source
+     * is always forced to 'manual' — a direct POST must not be able to
+     * claim 'api'. The API path goes through ClippingViewRefreshService,
+     * which records snapshots with source 'api' (see
+     * ClippingDealService::recordSnapshot()).
+     */
     public function store(RecordViewSnapshotRequest $request, ClippingDeal $clipping): RedirectResponse
     {
         $deal = $clipping->deal;
@@ -23,7 +29,7 @@ class ClippingSnapshotController extends Controller
         $this->service->recordSnapshot(
             $clipping,
             (int) $data['views_total'],
-            $data['source'] ?? 'api',
+            'manual',
             isset($data['read_at']) ? Carbon::parse($data['read_at']) : null,
         );
 

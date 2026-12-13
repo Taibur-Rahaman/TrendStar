@@ -23,8 +23,8 @@ class AutoApproveTest extends TestCase
             'title' => 'Reel', 'amount_minor' => 250_000, 'status' => 'draft_submitted',
         ]);
 
-        // Submitted 49 hours ago: the 48h auto-approve window has passed.
-        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'UTC'));
+        // Submitted 73 hours ago: the 72h auto-approve window has passed.
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'UTC'));
         $deal->markDraftSubmitted();
         $this->travelTo(CarbonImmutable::parse('2026-12-06 10:00:00', 'UTC'));
 
@@ -51,7 +51,7 @@ class AutoApproveTest extends TestCase
         ]);
         DealDeliverable::create(['deal_id' => $revision->id, 'title' => '1 Reel', 'status' => 'revision_requested']);
 
-        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'UTC'));
         $flagged->markDraftSubmitted();
         $revision->markDraftSubmitted();
         $this->travelTo(CarbonImmutable::parse('2026-12-06 10:00:00', 'UTC'));
@@ -73,7 +73,7 @@ class AutoApproveTest extends TestCase
             'title' => 'Reel', 'amount_minor' => 250_000, 'status' => 'draft_submitted',
         ]);
 
-        $this->travelTo(CarbonImmutable::parse('2026-12-04 09:00:00', 'UTC'));
+        $this->travelTo(CarbonImmutable::parse('2026-12-03 09:00:00', 'UTC'));
         $deal->markDraftSubmitted();
         $this->travelTo(CarbonImmutable::parse('2026-12-06 10:00:00', 'UTC'));
 

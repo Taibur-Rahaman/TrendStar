@@ -19,7 +19,7 @@ class DealTimelineTest extends TestCase
         $t = CarbonImmutable::parse('2026-12-06 10:00:00', 'UTC');
 
         $this->assertEquals($t->addHours(72), DealTimeline::draftReviewDueAt($t));
-        $this->assertEquals($t->addHours(48), DealTimeline::autoApproveAt($t));
+        $this->assertEquals($t->addHours(72), DealTimeline::autoApproveAt($t));
         $this->assertEquals($t->addDays(7), DealTimeline::payoutReleaseAt($t));
     }
 

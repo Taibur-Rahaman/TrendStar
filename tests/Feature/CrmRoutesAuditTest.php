@@ -16,7 +16,7 @@ class CrmRoutesAuditTest extends TestCase
 
         $this->actingAs($user)->get('/brand/crm')
             ->assertOk()
-            ->assertSee('Support needs a brand profile')
+            ->assertSee('CRM needs a brand profile')
             ->assertSee('Create brand profile')
             ->assertSee(route('brand.profile.edit'))
             ->assertSee('Back to dashboard');
@@ -29,7 +29,7 @@ class CrmRoutesAuditTest extends TestCase
 
         $this->actingAs($user)->get('/brand/crm/create')
             ->assertOk()
-            ->assertSee('Support needs a brand profile')
+            ->assertSee('CRM needs a brand profile')
             ->assertSee('Create brand profile')
             ->assertSee(route('brand.profile.edit'))
             ->assertSee('Back to dashboard');
@@ -41,8 +41,8 @@ class CrmRoutesAuditTest extends TestCase
 
         $this->actingAs($user)->get('/brand/crm')
             ->assertOk()
-            ->assertSee('Support issues')
-            ->assertDontSee('Support needs a brand profile')
+            ->assertSee('CRM issues')
+            ->assertDontSee('CRM needs a brand profile')
             ->assertDontSee('Create brand profile');
     }
 

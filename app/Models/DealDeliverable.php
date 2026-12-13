@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One deliverable inside a deal (e.g. "1 Reel", "3 Stories"). A
- * deliverable in `revision_requested` blocks the 48h auto-approve.
+ * deliverable in `revision_requested` blocks the 72h auto-approve.
  *
  * MERGED (Lane J base + Lane B/C extras): Lane J's revision check plus the
  * merged B/C casts and the type↔deliverable_type saving() bridge.
