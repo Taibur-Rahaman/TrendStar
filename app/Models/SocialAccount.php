@@ -25,9 +25,14 @@ class SocialAccount extends Model
             'platform' => SocialPlatform::class,
             'access_token' => 'encrypted',
             'refresh_token' => 'encrypted',
+            // Long-lived (~60-day) user token behind the Page token,
+            // encrypted at rest like access_token. Never logged.
+            'user_access_token' => 'encrypted',
             'token_expires_at' => 'datetime',
             'connected_at' => 'datetime',
+            'last_error_at' => 'datetime',
             'metadata' => 'array',
+            'scopes_granted' => 'array',
         ];
     }
 
@@ -72,6 +77,42 @@ class SocialAccount extends Model
         return $user !== null && $this->user_id === $user->id;
     }
 
+    /** True when the connection is broken and the creator must reconnect. */
+    public function needsReconnect(): bool
+    {
+        // Date-expired tokens (marked `expired` by the nightly job) and
+        // error-broken ones (Graph 190, see markTokenInvalid) both need a
+        // clean re-run of the connect flow. A manual disconnect has no
+        // error code, so it shows as plain "not connected", not a
+        // reconnect state.
+        if ($this->status === 'expired') {
+            return true;
+        }
+
+        return $this->status === 'disconnected'
+            && $this->connected_at !== null
+            && $this->last_error_code !== null;
+    }
+
+    /**
+     * Graph said the token is invalid or expired (error 190, or a failed
+     * refresh): the connection is dead. Wipe every token, keep the Page
+     * identity + snapshots so the UI can say *which* Page to reconnect.
+     * Re-auth is a clean re-run of the same connect flow.
+     */
+    public function markTokenInvalid(?int $errorCode = null): void
+    {
+        $this->forceFill([
+            'status' => 'disconnected',
+            'access_token' => null,
+            'refresh_token' => null,
+            'user_access_token' => null,
+            'token_expires_at' => null,
+            'last_error_code' => $errorCode !== null ? (string) $errorCode : null,
+            'last_error_at' => now(),
+        ])->save();
+    }
+
     /** Disconnect: wipe tokens, keep the snapshots (history stays readable). */
     public function disconnect(): void
     {
@@ -79,7 +120,10 @@ class SocialAccount extends Model
             'status' => 'disconnected',
             'access_token' => null,
             'refresh_token' => null,
+            'user_access_token' => null,
             'token_expires_at' => null,
+            'last_error_code' => null,
+            'last_error_at' => null,
         ])->save();
     }
 }

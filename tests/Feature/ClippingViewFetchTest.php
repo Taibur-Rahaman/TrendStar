@@ -7,6 +7,7 @@ use App\Domain\Clipping\ClippingViewRefreshService;
 use App\Domain\Social\MetaGraphSocialApiClient;
 use App\Domain\Social\SandboxSocialApiClient;
 use App\Domain\Social\SocialApiClient;
+use App\Domain\Social\SocialApiClientResolver;
 use App\Enums\Mode;
 use App\Enums\SocialPlatform;
 use App\Models\Deal;
@@ -87,9 +88,11 @@ class ClippingViewFetchTest extends TestCase
         $result = $this->refreshService(new SandboxSocialApiClient)->refreshDue();
 
         $this->assertSame(['checked' => 1, 'recorded' => 1, 'skipped' => 0], $result);
+        $sandbox = new SandboxSocialApiClient;
         $this->assertDatabaseHas('clipping_view_snapshots', [
             'clipping_deal_id' => $deal->clippingDeal->id,
             'views_total' => 1_000 + (crc32('123456789012345') % 50_000),
+            'total_video_views' => $sandbox->fetchTotalVideoViews($this->accountWithToken('tok'), '123456789012345'),
             'source' => 'api',
         ]);
     }
@@ -120,7 +123,12 @@ class ClippingViewFetchTest extends TestCase
                 return ['followers' => 0, 'views_prev_30d' => 0, 'avg_view' => 0, 'engagement_rate' => 0.0];
             }
 
-            public function fetchVideoViews(SocialAccount $account, string $videoId): ?int
+            public function fetchVideoViews(?SocialAccount $account, string $videoId): ?int
+            {
+                return null;
+            }
+
+            public function fetchTotalVideoViews(?SocialAccount $account, string $videoId): ?int
             {
                 return null;
             }
@@ -269,7 +277,12 @@ class ClippingViewFetchTest extends TestCase
 
     private function refreshService(SocialApiClient $client): ClippingViewRefreshService
     {
-        return new ClippingViewRefreshService($client, app(ClippingDealService::class));
+        // These tests only refresh facebook deals; the resolver override
+        // pins the facebook platform to the given client (WS-1).
+        return new ClippingViewRefreshService(
+            new SocialApiClientResolver(['facebook' => $client]),
+            app(ClippingDealService::class),
+        );
     }
 
     private function connectAccount(User $creator, SocialPlatform $platform): SocialAccount

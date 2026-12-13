@@ -42,8 +42,13 @@ class VideoUrlResolverTest extends TestCase
             'youtube watch' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
             'youtube watch with extra params' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s&list=PL123', 'youtube', 'dQw4w9WgXcQ'],
             'youtube short link' => ['https://youtu.be/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube short link with timestamp param' => ['https://youtu.be/dQw4w9WgXcQ?t=42', 'youtube', 'dQw4w9WgXcQ'],
             'youtube shorts' => ['https://www.youtube.com/shorts/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube shorts trailing slash' => ['https://www.youtube.com/shorts/dQw4w9WgXcQ/', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube embed' => ['https://www.youtube.com/embed/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
             'tiktok video' => ['https://www.tiktok.com/@someuser/video/7234567890123456789', 'tiktok', '7234567890123456789'],
+            'tiktok video without www' => ['https://tiktok.com/@someuser/video/7234567890123456789', 'tiktok', '7234567890123456789'],
+            'tiktok video with query params' => ['https://www.tiktok.com/@someuser/video/7234567890123456789?lang=en', 'tiktok', '7234567890123456789'],
         ];
     }
 
@@ -65,6 +70,7 @@ class VideoUrlResolverTest extends TestCase
             'instagram profile' => ['https://www.instagram.com/someuser/'],
             'youtube channel' => ['https://www.youtube.com/@somechannel'],
             'tiktok profile' => ['https://www.tiktok.com/@someuser'],
+            'tiktok vm short link (redirect must be followed first)' => ['https://vm.tiktok.com/ZM123abc/'],
             'generic non-video url' => ['https://example.com/post/1'],
             'empty string' => [''],
             'not a url' => ['just some text'],

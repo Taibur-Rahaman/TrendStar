@@ -47,6 +47,9 @@ return [
         'client_id' => env('YOUTUBE_CLIENT_ID'),
         'client_secret' => env('YOUTUBE_CLIENT_SECRET'),
         'redirect' => env('YOUTUBE_REDIRECT_URI'),
+        // Data API v3 key (WS-1): public video viewCount needs no
+        // creator OAuth — placeholder only, no live key.
+        'api_key' => env('YOUTUBE_API_KEY'),
     ],
 
     'tiktok' => [

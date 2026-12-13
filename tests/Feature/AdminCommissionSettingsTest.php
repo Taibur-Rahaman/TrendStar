@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Deals\DealTimeline;
 use App\Domain\Money\CommissionCalculator;
+use App\Domain\Referral\ReferralService;
 use App\Models\Admin;
 use App\Models\AdminAuditLog;
 use App\Models\AdminSetting;
@@ -113,6 +114,74 @@ class AdminCommissionSettingsTest extends TestCase
         $this->assertNull(AdminSetting::get('trendstar.draft_review_hours'));
         $this->assertSame(7, config('trendstar.payout_hold_days'));
         $this->assertSame(72, config('trendstar.draft_review_hours'));
+    }
+
+    public function test_cross_field_cashback_above_commission_is_rejected(): void
+    {
+        // Audit L3: cashback > commission makes CommissionCalculator throw,
+        // which would 500 every money flow until the settings are fixed.
+        // The save must be refused and nothing stored.
+        $this->patchAsAdmin(['monthly_cashback_percent' => 40])
+            ->assertSessionHasErrors('locked');
+
+        $this->assertNull(AdminSetting::get('trendstar.monthly_cashback_percent'));
+        $this->assertSame(10, config('trendstar.monthly_cashback_percent'));
+        $this->assertSame(1000, CommissionCalculator::fromConfig()->split(10000, 2)->cashbackMinor);
+    }
+
+    public function test_lowering_commission_below_stored_cashback_is_rejected(): void
+    {
+        $this->patchAsAdmin(['monthly_cashback_percent' => 10])
+            ->assertRedirect(route('admin.settings.commission.index'));
+
+        // Partial saves cannot create an invalid pair in either direction:
+        // the stored cashback (10%) caps how low the commission may go.
+        $this->patchAsAdmin(['creator_commission_percent' => 5])
+            ->assertSessionHasErrors('locked');
+
+        $this->assertSame(30, config('trendstar.creator_commission_percent'));
+        $this->assertSame(3000, CommissionCalculator::fromConfig()->split(10000, 2)->commissionMinor);
+    }
+
+    public function test_equal_cashback_and_commission_is_allowed(): void
+    {
+        $this->patchAsAdmin([
+            'creator_commission_percent' => 10,
+            'monthly_cashback_percent' => 10,
+        ])->assertRedirect(route('admin.settings.commission.index'));
+
+        $split = CommissionCalculator::fromConfig()->split(10000, 2);
+        $this->assertSame(1000, $split->commissionMinor);
+        $this->assertSame(1000, $split->cashbackMinor);
+    }
+
+    public function test_brand_fee_and_cashback_start_reach_the_calculator(): void
+    {
+        $this->patchAsAdmin([
+            'brand_fee_percent' => 5,
+            'cashback_from_deal_number' => 3,
+        ])->assertRedirect(route('admin.settings.commission.index'));
+
+        // Deal 2 of the month: brand fee applies, cashback does not yet.
+        $early = CommissionCalculator::fromConfig()->split(10000, 2);
+        $this->assertSame(500, $early->brandFeeMinor);
+        $this->assertSame(0, $early->cashbackMinor);
+
+        // Deal 3: cashback starts.
+        $this->assertSame(1000, CommissionCalculator::fromConfig()->split(10000, 3)->cashbackMinor);
+    }
+
+    public function test_referral_cap_reaches_the_referral_service(): void
+    {
+        $this->patchAsAdmin(['referral_total_cap_bps' => 8])
+            ->assertRedirect(route('admin.settings.commission.index'));
+
+        // Deal 1, both tiers present: decay 10%, first half 5%, position
+        // gets the rest of the 8% cap (3%).
+        $split = ReferralService::fromConfig()->split(10000, 1, true, true);
+        $this->assertSame(800, $split->capMinor);
+        $this->assertSame(500, $split->firstMinor);
+        $this->assertSame(300, $split->positionMinor);
     }
 
     public function test_each_change_creates_an_audit_entry_with_old_and_new_value(): void

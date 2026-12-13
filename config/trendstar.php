@@ -27,6 +27,13 @@ return [
     // Calendar months are counted in this timezone, not UTC.
     'business_timezone' => env('TRENDSTAR_BUSINESS_TIMEZONE', 'Asia/Dhaka'),
 
+    // WS-4 hands-off ops: the daily health check (`trendstar:health-check`).
+    // health_log_path overrides the error-log file the check reads
+    // (default: storage/logs/laravel.log). Null = default.
+    'ops' => [
+        'health_log_path' => env('TRENDSTAR_HEALTH_LOG_PATH'),
+    ],
+
     // Escrow-lite: money is held after approval for this many days, then released.
     'payout_hold_days' => 7,
 

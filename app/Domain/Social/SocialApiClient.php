@@ -6,8 +6,13 @@ use App\Models\SocialAccount;
 
 /**
  * Reads public totals for a connected account. The sandbox fixture client
- * stands in until real Meta / Google / TikTok apps exist; swap the
- * binding in AppServiceProvider when a real client is ready.
+ * stands in until real Meta / Google / TikTok apps exist; per-video
+ * fetching resolves one client per platform via SocialApiClientResolver
+ * (AppServiceProvider's binding stays Meta-gated for the nightly
+ * account totals).
+ *
+ * $account is nullable: YouTube Data API v3 uses an API key and needs
+ * no connected account. Meta / TikTok return null without one.
  */
 interface SocialApiClient
 {
@@ -22,5 +27,14 @@ interface SocialApiClient
      * API error, no access). Callers treat null as "no snapshot this
      * run" — never as 0.
      */
-    public function fetchVideoViews(SocialAccount $account, string $videoId): ?int;
+    public function fetchVideoViews(?SocialAccount $account, string $videoId): ?int;
+
+    /**
+     * The second figure for the same video, or null when the platform
+     * provides no second figure (YouTube / TikTok expose a single
+     * view count) or the call fails. Recorded alongside `views` on the
+     * snapshot (plan §5.2); payout math still reads `views` only.
+     * Meta only: `total_video_views` (≥3s plays) from video_insights.
+     */
+    public function fetchTotalVideoViews(?SocialAccount $account, string $videoId): ?int;
 }

@@ -6,8 +6,11 @@ use App\Domain\BioCode\BioCodeService;
 use App\Models\Admin;
 use App\Models\BioVerification;
 use App\Models\CreatorProfile;
+use App\Models\Payout;
+use App\Models\User;
 use DateTimeImmutable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class BioVerificationService
 {
@@ -143,6 +146,41 @@ class BioVerificationService
             ->where('recheck_due_at', '<=', now())
             ->with('creatorProfile.user')
             ->get();
+    }
+
+    /**
+     * WS-4 (G34): the before-first-payout check. Creators with money about
+     * to move — a queued or ready payout — who have NEVER had a bio
+     * verification pass. Creators with a verified badge (even one whose
+     * 90-day re-check is overdue) are excluded: they are covered by
+     * dueForRecheck(), not double-notified here.
+     *
+     * @return Collection<int, User>
+     */
+    public function dueForFirstPayoutCheck(): Collection
+    {
+        $userIds = Payout::query()
+            ->whereIn('status', ['queued', 'ready'])
+            ->distinct()
+            ->pluck('user_id');
+
+        if ($userIds->isEmpty()) {
+            return collect();
+        }
+
+        $verifiedProfileIds = BioVerification::query()
+            ->where('status', 'verified')
+            ->distinct()
+            ->pluck('creator_profile_id');
+
+        return CreatorProfile::query()
+            ->whereIn('user_id', $userIds)
+            ->whereNotIn('id', $verifiedProfileIds)
+            ->with('user')
+            ->get()
+            ->map(fn (CreatorProfile $profile) => $profile->user)
+            ->filter()
+            ->values();
     }
 
     private function markVerified(BioVerification $record, string $via): void

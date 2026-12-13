@@ -33,12 +33,21 @@ enum SocialPlatform: string
         };
     }
 
-    /** Read-only scopes only. No publish / write scope is ever requested. */
+    /**
+     * Scopes requested at connect time. No publish / write scope is ever
+     * requested — TrendStar only reads. The two `manage_*` scopes are
+     * Meta-required for the Page-connection flow (DESIGN.md §3): listing
+     * a creator's Pages and reading their videos/insights needs
+     * `pages_manage_engagement` + `read_insights`, and reading a linked
+     * Instagram Professional account needs `instagram_manage_insights`.
+     * They are used read-only here; no code path posts, comments, or
+     * otherwise writes to Facebook or Instagram.
+     */
     public function scopes(): array
     {
         return match ($this) {
-            self::Facebook => ['pages_read_engagement', 'pages_show_list'],
-            self::Instagram => ['instagram_basic', 'pages_read_engagement', 'pages_show_list'],
+            self::Facebook => ['pages_show_list', 'pages_read_engagement', 'pages_manage_engagement', 'read_insights'],
+            self::Instagram => ['instagram_basic', 'instagram_manage_insights', 'pages_show_list', 'pages_read_engagement'],
             self::Youtube => ['youtube.readonly', 'yt-analytics.readonly'],
             self::Tiktok => ['user.info.basic', 'video.list'],
         };

@@ -37,6 +37,18 @@
         </div>
     @endif
 
+    @if ($needsReconnect->isNotEmpty())
+        <div class="glass panel" style="margin-top:16px">
+            <h3>Reconnect your Page</h3>
+            @foreach ($needsReconnect as $account)
+                <div style="margin-top:8px">
+                    {{ $account->platform->label() }}@if ($account->page_name) ({{ $account->page_name }})@endif connection expired, so automatic view fetching has stopped. Reconnect it to keep snapshots running.
+                    <a class="btn or" href="{{ route('social-accounts.connect', ['platform' => $account->platform->value]) }}" style="margin-left:8px">Reconnect {{ $account->platform->label() }}</a>
+                </div>
+            @endforeach
+        </div>
+    @endif
+
     @if ($graph->isNotEmpty())
         <div class="glass panel" style="margin-top:16px">
             <h3>Views, last 14 days</h3>
@@ -75,7 +87,13 @@
                     </div>
                 </div>
                 @if ($platform->requiresBusinessAccount())
-                    <div class="s" style="margin-top:6px">Needs a business account on Instagram.</div>
+                    <div class="s" style="margin-top:6px">Needs a Business or Creator account on Instagram. Personal accounts cannot be read.</div>
+                @endif
+                @if ($account?->page_name)
+                    <div class="s" style="margin-top:6px">Page: {{ $account->page_name }}</div>
+                @endif
+                @if ($account?->metadata['instagram_username'] ?? null)
+                    <div class="s" style="margin-top:6px">Instagram: {{ $account->metadata['instagram_username'] }}</div>
                 @endif
                 <div class="s" style="margin-top:6px">Data lag: about {{ $platform->dataLagHours() }} hours.</div>
                 @if ($snapshot)

@@ -105,6 +105,11 @@ final class VideoUrlResolver
             return ['platform' => 'youtube', 'video_id' => $segments[1]];
         }
 
+        // youtube.com/embed/<id> (Share → Embed)
+        if (count($segments) >= 2 && $segments[0] === 'embed' && $this->isShortcode($segments[1])) {
+            return ['platform' => 'youtube', 'video_id' => $segments[1]];
+        }
+
         return null;
     }
 

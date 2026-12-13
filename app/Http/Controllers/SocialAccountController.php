@@ -11,6 +11,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use InvalidArgumentException;
+use RuntimeException;
 
 class SocialAccountController extends Controller
 {
@@ -46,6 +47,7 @@ class SocialAccountController extends Controller
             'isBrand' => $isBrand,
             'liveCampaigns' => $liveCampaigns,
             'expiring' => $accounts->filter(fn (SocialAccount $a) => $a->needsReconnectReminder()),
+            'needsReconnect' => $accounts->filter(fn (SocialAccount $a) => $a->needsReconnect()),
         ]);
     }
 
@@ -60,6 +62,12 @@ class SocialAccountController extends Controller
     {
         $platform = SocialPlatform::from($platform);
 
+        // The creator declined or cancelled in the provider dialog:
+        // nothing is stored, they just come back with a clean error.
+        if ($request->query('error') !== null) {
+            return redirect()->route('social-accounts.index')->withErrors(['connect' => "The {$platform->label()} connection was not completed. No account was connected — try again when you are ready."]);
+        }
+
         try {
             $service->handleCallback(
                 $platform,
@@ -67,7 +75,7 @@ class SocialAccountController extends Controller
                 (string) $request->query('code', ''),
                 $request->user(),
             );
-        } catch (InvalidArgumentException $e) {
+        } catch (InvalidArgumentException|RuntimeException $e) {
             return redirect()->route('social-accounts.index')->withErrors(['connect' => $e->getMessage()]);
         }
 

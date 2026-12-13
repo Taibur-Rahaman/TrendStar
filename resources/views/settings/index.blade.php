@@ -42,6 +42,7 @@
                     'crm_issue_status' => 'Issue "'.($d['title'] ?? '').'" moved to '.str_replace('_', ' ', $d['to'] ?? ''),
                     'dispute_status' => 'A dispute moved to '.str_replace('_', ' ', $d['to'] ?? ''),
                     'bio_recheck_due' => 'Re-check due for '.($d['handle'] ?? 'your handle').' on '.ucfirst($d['platform'] ?? ''),
+                    'bio_first_payout_check' => $d['message'] ?? 'Verify your bio before your first payout.',
                     default => 'Account update',
                 };
                 $url = $d['url'] ?? null;

@@ -47,7 +47,12 @@ class AvgViewsLast10Test extends TestCase
                 ];
             }
 
-            public function fetchVideoViews(SocialAccount $account, string $videoId): ?int
+            public function fetchVideoViews(?SocialAccount $account, string $videoId): ?int
+            {
+                return null;
+            }
+
+            public function fetchTotalVideoViews(?SocialAccount $account, string $videoId): ?int
             {
                 return null;
             }

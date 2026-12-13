@@ -17,6 +17,7 @@ class ClippingViewSnapshot extends Model
         return [
             'read_at' => 'datetime',
             'views_total' => 'integer',
+            'total_video_views' => 'integer',
         ];
     }
 

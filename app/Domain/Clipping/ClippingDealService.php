@@ -205,10 +205,19 @@ final class ClippingDealService
         return $clipping->fresh();
     }
 
-    public function recordSnapshot(ClippingDeal $clipping, int $viewsTotal, string $source = 'api', ?CarbonInterface $readAt = null): ClippingViewSnapshot
+    /**
+     * Record a view snapshot. $totalVideoViews is the optional second
+     * figure (WS-1, plan §5.2): Meta's total_video_views (≥3s plays).
+     * Null when the platform provides only one figure (YouTube/TikTok)
+     * or insights were unavailable. Payout math reads views_total
+     * only — this column is audit data until the payout-basis admin
+     * setting wires up (WS-5/WS-6).
+     */
+    public function recordSnapshot(ClippingDeal $clipping, int $viewsTotal, string $source = 'api', ?CarbonInterface $readAt = null, ?int $totalVideoViews = null): ClippingViewSnapshot
     {
         return $clipping->snapshots()->create([
             'views_total' => $viewsTotal,
+            'total_video_views' => $totalVideoViews,
             'source' => $source,
             'read_at' => $readAt ?? now(),
         ]);

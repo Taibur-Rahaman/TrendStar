@@ -233,6 +233,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
     Route::middleware('auth:admin')->group(function () {
         Route::get('/', Admin\DashboardController::class)->name('dashboard');
         Route::post('/logout', [Admin\AuthController::class, 'destroy'])->name('logout');
+        // WS-4: mark this admin's unread system notices (ops alerts + digest) read.
+        Route::post('/notifications/read', [Admin\DashboardController::class, 'markNotificationsRead'])->name('notifications.read');
 
         // Clipping admin: rate floors + fake-view / deletion flags (pages: admin.clipping.*).
         Route::post('/clipping-rate-floors', [Admin\ClippingAdminController::class, 'storeFloor'])->name('clipping-rate-floors.store');

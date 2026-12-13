@@ -32,5 +32,22 @@
         <div class="row sb" style="padding:11px 0;border-top:1px solid var(--line);margin-top:6px"><span class="mute">Unverified payout methods</span><a class="mono sm b" href="{{ route('admin.verification.index') }}">{{ number_format($queue['Unverified payout methods']) }}</a></div>
     </div>
     @endisset
+    @isset($notices)
+    <div class="glass panel" style="margin-top:16px;max-width:560px">
+        <div class="row sb"><h3>System notices</h3>
+            @if ($notices->isNotEmpty())
+                <form method="post" action="{{ route('admin.notifications.read') }}">@csrf<button class="btn gh sm" type="submit">Mark all read</button></form>
+            @endif
+        </div>
+        @forelse ($notices as $n)
+            <div style="padding:11px 0;border-top:1px solid var(--line);margin-top:6px">
+                <div class="sm">{{ $n->data['message'] ?? ($n->data['type'] ?? 'System notice') }}</div>
+                <div class="xs mute" style="margin-top:4px">{{ $n->created_at->diffForHumans() }}@if (! empty($n->data['url'])) · <a href="{{ $n->data['url'] }}">Open</a>@endif</div>
+            </div>
+        @empty
+            <p class="mute sm" style="padding:10px 0">No unread notices. The daily health check posts here when a job goes stale or fails.</p>
+        @endforelse
+    </div>
+    @endisset
 </div>
 </x-layouts.base>

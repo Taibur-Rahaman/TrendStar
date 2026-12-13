@@ -10,6 +10,8 @@ use App\Models\CrmIssue;
 use App\Models\Dispute;
 use App\Models\PayoutMethod;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -36,6 +38,18 @@ class DashboardController extends Controller
                 'Payout hold' => config('trendstar.payout_hold_days').' days',
                 'Draft review window' => config('trendstar.draft_review_hours').'h, auto-approve '.config('trendstar.draft_auto_approve_hours').'h',
             ],
+            // WS-4: system notices — unread database notifications for this
+            // admin (ops health alerts + daily digest). Same notifications
+            // table / database channel the marketplace bell already uses.
+            'notices' => auth('admin')->user()->unreadNotifications()->latest()->limit(10)->get(),
         ]);
+    }
+
+    /** Mark all of this admin's unread system notices read. */
+    public function markNotificationsRead(Request $request): RedirectResponse
+    {
+        $request->user('admin')->unreadNotifications()->update(['read_at' => now()]);
+
+        return redirect()->route('admin.dashboard');
     }
 }

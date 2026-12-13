@@ -36,9 +36,16 @@ class AppServiceProvider extends ServiceProvider
         // app exists (META_APP_ID + META_APP_SECRET set). Without it the
         // client deliberately throws: no real per-platform API client
         // exists yet, so nothing may silently read fake numbers as live
-        // data. (The creator-Page OAuth login flow is a separate later
-        // build; this binding only gates the fetch machinery behind
-        // config — see DESIGN.md §8.5.)
+        // data. (The creator-Page OAuth flow that mints the Page token
+        // this client reads lives in OAuthConnectService + MetaOAuthService;
+        // it needs the same Meta app — see DESIGN.md §3.2 / §8.5.)
+        //
+        // Per-video fetching does NOT use this binding: the refresh
+        // service resolves one client per platform via
+        // SocialApiClientResolver (WS-1: Meta / YouTube / TikTok, each
+        // gated on its own config), so an unconfigured platform skips
+        // instead of throwing. This binding stays for the nightly
+        // account totals (NightlySnapshotService::totalsFor).
         $this->app->bind(SocialApiClient::class, function () {
             if ((bool) config('trendstar.social.sandbox', false)) {
                 return new SandboxSocialApiClient;

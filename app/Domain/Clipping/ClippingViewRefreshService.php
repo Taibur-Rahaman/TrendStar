@@ -2,31 +2,33 @@
 
 namespace App\Domain\Clipping;
 
-use App\Domain\Social\SocialApiClient;
+use App\Domain\Social\SocialApiClientResolver;
 use App\Enums\SocialPlatform;
 use App\Models\ClippingDeal;
 use App\Models\SocialAccount;
 use Carbon\CarbonInterface;
 
 /**
- * Nightly per-video view refresh (DESIGN.md §8.7).
+ * Nightly per-video view refresh (DESIGN.md §8.7, WS-1).
  *
  * For each posted clipping deal inside its 30-day window with a resolved
- * video ID, looks up the creator's connected SocialAccount for that
- * platform, fetches the video's current views, and records the value via
- * the existing ClippingDealService::recordSnapshot(..., 'api') sink.
+ * video ID, resolves the per-platform client, fetches the video's current
+ * views (and the second figure where the platform provides one), and
+ * records the values via the existing
+ * ClippingDealService::recordSnapshot(..., 'api') sink.
  *
- * Skips silently — no snapshot, no error — on: no connected account,
- * null fetch result (API error / unsupported / unresolvable), or a deal
- * outside its window. A null is never recorded as 0 and never overwrites
- * manual data. Money math (ClippingEarnings) is untouched: auto-fetched
- * snapshots are just ClippingViewSnapshot rows flowing through the
- * existing counting logic.
+ * Skips silently — no snapshot, no error — on: unconfigured platform
+ * (resolver returns null), no connected account (except YouTube, whose
+ * API-key auth needs none), null fetch result (API error / unsupported /
+ * unresolvable), or a deal outside its window. A null is never recorded
+ * as 0 and never overwrites manual data. Money math (ClippingEarnings)
+ * is untouched: auto-fetched snapshots are just ClippingViewSnapshot
+ * rows flowing through the existing counting logic.
  */
 final class ClippingViewRefreshService
 {
     public function __construct(
-        private readonly SocialApiClient $client,
+        private readonly SocialApiClientResolver $clients,
         private readonly ClippingDealService $deals,
     ) {}
 
@@ -61,25 +63,43 @@ final class ClippingViewRefreshService
                 continue;
             }
 
+            // Per-platform client (WS-1): null means the platform is not
+            // configured (no Meta app / no YouTube key) — skip silently
+            // instead of crashing the nightly command.
+            $client = $this->clients->forPlatform($platform);
+
+            if ($client === null) {
+                $skipped++;
+                continue;
+            }
+
             $account = SocialAccount::query()
                 ->where('user_id', $clipping->deal->creator_user_id)
                 ->where('platform', $platform)
                 ->where('status', 'connected')
                 ->first();
 
-            if ($account === null) {
+            // YouTube is API-key auth: a public video fetches with no
+            // connected account. Every other platform needs the
+            // creator's connected account (and its token).
+            if ($account === null && $platform !== SocialPlatform::Youtube) {
                 $skipped++;
                 continue;
             }
 
-            $views = $this->client->fetchVideoViews($account, (string) $clipping->external_video_id);
+            $views = $client->fetchVideoViews($account, (string) $clipping->external_video_id);
 
             if ($views === null) {
                 $skipped++;
                 continue;
             }
 
-            $this->deals->recordSnapshot($clipping, $views, 'api', $now);
+            // Second figure only when the first fetched: no wasted
+            // insights call on a failed run. Null here is fine — the
+            // snapshot records `views` with a null second figure.
+            $totalVideoViews = $client->fetchTotalVideoViews($account, (string) $clipping->external_video_id);
+
+            $this->deals->recordSnapshot($clipping, $views, 'api', $now, $totalVideoViews);
             $recorded++;
         }
 

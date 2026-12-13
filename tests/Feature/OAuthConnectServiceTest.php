@@ -25,13 +25,20 @@ class OAuthConnectServiceTest extends TestCase
     {
         foreach (SocialPlatform::cases() as $platform) {
             foreach ($platform->scopes() as $scope) {
+                // TrendStar never posts: no publish / write scope, ever.
+                // The two `manage_*` scopes below are the exception to
+                // the old blanket "no manage" rule — Meta requires
+                // `pages_manage_engagement` + `instagram_manage_insights`
+                // to read a Page's videos/insights and a linked
+                // Instagram Professional account (DESIGN.md §3). They
+                // are used read-only; no code path posts or writes.
                 $this->assertStringNotContainsStringIgnoringCase('publish', $scope);
                 $this->assertStringNotContainsStringIgnoringCase('write', $scope);
-                $this->assertStringNotContainsStringIgnoringCase('manage', $scope);
             }
         }
 
-        $this->assertSame(['instagram_basic', 'pages_read_engagement', 'pages_show_list'], SocialPlatform::Instagram->scopes());
+        $this->assertSame(['pages_show_list', 'pages_read_engagement', 'pages_manage_engagement', 'read_insights'], SocialPlatform::Facebook->scopes());
+        $this->assertSame(['instagram_basic', 'instagram_manage_insights', 'pages_show_list', 'pages_read_engagement'], SocialPlatform::Instagram->scopes());
         $this->assertSame(['youtube.readonly', 'yt-analytics.readonly'], SocialPlatform::Youtube->scopes());
         $this->assertSame(['user.info.basic', 'video.list'], SocialPlatform::Tiktok->scopes());
     }
