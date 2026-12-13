@@ -17,6 +17,9 @@ Schedule::command('trendstar:auto-approve-drafts')->hourly();
 // Lane K nightly jobs (Asia/Dhaka business timezone).
 Schedule::command('trendstar:snapshot-social-stats')->dailyAt('02:00')->timezone('Asia/Dhaka');
 Schedule::command('trendstar:token-expiry-reminders')->dailyAt('02:15')->timezone('Asia/Dhaka');
+// Facebook view fetch (DESIGN.md §8.7): refresh posted clipping deals'
+// resolved videos daily, after the 02:00 account snapshot.
+Schedule::command('trendstar:refresh-clipping-views')->dailyAt('02:30')->timezone('Asia/Dhaka');
 Schedule::command('trendstar:refresh-trend-scores')->dailyAt('02:30')->timezone('Asia/Dhaka');
 
 // Lane F: finalize clipping deals whose 30-day window ended (daily),

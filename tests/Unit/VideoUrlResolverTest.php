@@ -1,0 +1,74 @@
+<?php
+
+namespace Tests\Unit;
+
+use App\Domain\Clipping\VideoUrlResolver;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+/**
+ * Facebook view fetch (DESIGN.md §4 + §8.2): pure URL → platform + video
+ * ID resolver. Every table row plus the documented null cases (short
+ * links, /posts/<id>, non-video URLs) — no HTTP is ever made.
+ */
+class VideoUrlResolverTest extends TestCase
+{
+    private VideoUrlResolver $resolver;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->resolver = new VideoUrlResolver;
+    }
+
+    #[DataProvider('resolvableProvider')]
+    public function test_resolves_known_video_url_forms(string $url, string $platform, string $videoId): void
+    {
+        $this->assertSame(['platform' => $platform, 'video_id' => $videoId], $this->resolver->resolveVideo($url));
+    }
+
+    public static function resolvableProvider(): array
+    {
+        return [
+            'facebook reel' => ['https://www.facebook.com/reel/123456789012345/', 'facebook', '123456789012345'],
+            'facebook reels plural' => ['https://facebook.com/reels/987654321/', 'facebook', '987654321'],
+            'facebook reel no trailing slash' => ['https://www.facebook.com/reel/123456789012345', 'facebook', '123456789012345'],
+            'facebook watch v param' => ['https://www.facebook.com/watch/?v=123456789012345', 'facebook', '123456789012345'],
+            'facebook watch strips tracking params' => ['https://www.facebook.com/watch/?v=123456789012345&ref=sharing&fbclid=abc', 'facebook', '123456789012345'],
+            'facebook page videos' => ['https://www.facebook.com/SomePage/videos/123456789012345/', 'facebook', '123456789012345'],
+            'facebook m subdomain' => ['https://m.facebook.com/reel/123456789012345/', 'facebook', '123456789012345'],
+            'instagram reel' => ['https://www.instagram.com/reel/CxYz123AbC/', 'instagram', 'CxYz123AbC'],
+            'instagram post shortcode' => ['https://www.instagram.com/p/CxYz123AbC/', 'instagram', 'CxYz123AbC'],
+            'youtube watch' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube watch with extra params' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s&list=PL123', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube short link' => ['https://youtu.be/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+            'youtube shorts' => ['https://www.youtube.com/shorts/dQw4w9WgXcQ', 'youtube', 'dQw4w9WgXcQ'],
+            'tiktok video' => ['https://www.tiktok.com/@someuser/video/7234567890123456789', 'tiktok', '7234567890123456789'],
+        ];
+    }
+
+    #[DataProvider('unresolvableProvider')]
+    public function test_returns_null_for_unresolvable_urls(string $url): void
+    {
+        $this->assertNull($this->resolver->resolveVideo($url));
+    }
+
+    public static function unresolvableProvider(): array
+    {
+        return [
+            'fb.watch short link' => ['https://fb.watch/abc123XYZ/'],
+            'facebook share reel short link' => ['https://www.facebook.com/share/r/abc123XYZ/'],
+            'facebook share video short link' => ['https://www.facebook.com/share/v/abc123XYZ/'],
+            'facebook posts id is not a video id' => ['https://www.facebook.com/SomePage/posts/123456789012345'],
+            'facebook watch without v param' => ['https://www.facebook.com/watch/'],
+            'facebook homepage' => ['https://www.facebook.com/'],
+            'instagram profile' => ['https://www.instagram.com/someuser/'],
+            'youtube channel' => ['https://www.youtube.com/@somechannel'],
+            'tiktok profile' => ['https://www.tiktok.com/@someuser'],
+            'generic non-video url' => ['https://example.com/post/1'],
+            'empty string' => [''],
+            'not a url' => ['just some text'],
+            'lookalike host' => ['https://www.facebook.com.evil.example/reel/123456789012345/'],
+        ];
+    }
+}

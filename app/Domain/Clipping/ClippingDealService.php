@@ -185,6 +185,21 @@ final class ClippingDealService
             'view_window_end' => $windowEnd,
         ])->save();
 
+        // Facebook view fetch (DESIGN.md §8.6): persist the platform +
+        // video ID resolved from the pasted link so the nightly refresh
+        // can fetch that video's views. Unresolvable links (short links,
+        // /posts/<id>, non-video URLs) leave both columns NULL and store
+        // the opaque post_url exactly as before — no host allowlist here
+        // (existing tests post https://example.com/post/1).
+        $resolved = (new VideoUrlResolver)->resolveVideo($postUrl);
+
+        if ($resolved !== null) {
+            $clipping->forceFill([
+                'post_platform' => $resolved['platform'],
+                'external_video_id' => $resolved['video_id'],
+            ])->save();
+        }
+
         $deal->forceFill(['status' => 'posted'])->save();
 
         return $clipping->fresh();

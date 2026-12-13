@@ -6,6 +6,7 @@ use App\Domain\Money\CommissionCalculator;
 use App\Domain\Social\NightlySnapshotService;
 use App\Domain\TriplePay\AffiliateTracker;
 use App\Domain\TriplePay\TriplePayCalculator;
+use App\Domain\Social\MetaGraphSocialApiClient;
 use App\Domain\Social\SandboxSocialApiClient;
 use App\Domain\Social\SocialApiClient;
 use App\Domain\Social\TrendScoreService;
@@ -31,12 +32,20 @@ class AppServiceProvider extends ServiceProvider
         $this->app->singleton(AffiliateTracker::class, fn ($app) => new AffiliateTracker($app->make(TriplePayCalculator::class)));
 
         // Sandbox fixture client only while TRENDSTAR_SOCIAL_SANDBOX is on.
-        // In production mode the client deliberately throws: no real
-        // per-platform API client exists yet, so nothing may silently
-        // read fake numbers as live data.
+        // Sandbox off: the real Meta Graph client, but ONLY once a Meta
+        // app exists (META_APP_ID + META_APP_SECRET set). Without it the
+        // client deliberately throws: no real per-platform API client
+        // exists yet, so nothing may silently read fake numbers as live
+        // data. (The creator-Page OAuth login flow is a separate later
+        // build; this binding only gates the fetch machinery behind
+        // config — see DESIGN.md §8.5.)
         $this->app->bind(SocialApiClient::class, function () {
             if ((bool) config('trendstar.social.sandbox', false)) {
                 return new SandboxSocialApiClient;
+            }
+
+            if (config('services.meta.client_id') && config('services.meta.client_secret')) {
+                return new MetaGraphSocialApiClient;
             }
 
             throw new RuntimeException('Live social API clients are not implemented yet.');

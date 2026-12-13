@@ -22,4 +22,18 @@ final class SandboxSocialApiClient implements SocialApiClient
             'engagement_rate' => 4.25,
         ];
     }
+
+    /**
+     * Deterministic fixture views per video ID, mirroring the seed-based
+     * determinism in totalsFor(). Null for an empty/unsupported ID —
+     * the refresh service records nothing on null.
+     */
+    public function fetchVideoViews(SocialAccount $account, string $videoId): ?int
+    {
+        if ($videoId === '' || ! preg_match('/^[A-Za-z0-9_-]+$/', $videoId)) {
+            return null;
+        }
+
+        return 1_000 + (crc32($videoId) % 50_000);
+    }
 }

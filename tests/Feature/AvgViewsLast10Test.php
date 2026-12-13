@@ -46,6 +46,11 @@ class AvgViewsLast10Test extends TestCase
                     'engagement_rate' => 4.25,
                 ];
             }
+
+            public function fetchVideoViews(SocialAccount $account, string $videoId): ?int
+            {
+                return null;
+            }
         };
 
         return new NightlySnapshotService($client);
