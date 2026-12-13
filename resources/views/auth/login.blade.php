@@ -4,6 +4,7 @@
         <x-logo />
         <h1>Welcome back</h1>
         <p class="mute">Log in with your email or phone number.</p>
+        <x-flash />
         <form method="post" action="{{ route('login') }}" novalidate>
             @csrf
             <div class="fld">
@@ -20,6 +21,7 @@
             <button class="btn or full" type="submit" style="margin-top:20px">Log in</button>
         </form>
         <p class="auth-foot">New to TrendStar? <a href="{{ route('register') }}">Create an account</a></p>
+        <p class="auth-foot">Forgot your password? <a href="{{ route('password.request') }}">Reset it</a></p>
     </div>
 </div>
 </x-layouts.base>
