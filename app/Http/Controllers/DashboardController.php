@@ -6,9 +6,6 @@ use App\Enums\Mode;
 use App\Models\Campaign;
 use App\Models\CampaignApplication;
 use App\Models\Deal;
-use App\Models\EscrowHold;
-use App\Models\Payout;
-use App\Models\User;
 use App\Support\Money;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -33,30 +30,29 @@ class DashboardController extends Controller
 
         $isBrand = ($user->active_mode ?? Mode::Creator) === Mode::Brand;
 
+        // Dashboard UI redesign: real wallet totals and the stat-card
+        // figures. Read once here and passed to the stat cards, which
+        // used to re-run the escrow / payout-hold sums; the app shell
+        // reads the same memoised summary on this user instance.
+        $walletTotals = $user->walletBalanceSummary();
+
+        // Only the current mode's list and profile are rendered, so
+        // only those are fetched (the other mode's were queried and
+        // thrown away on every hit). The view data keeps the same keys.
         return view('dashboard', [
             'user' => $user,
             'mode' => $user->active_mode ?? Mode::Creator,
-            'myCampaigns' => $user->campaigns()->latest()->take(5)->get(),
-            'myApplications' => $user->applications()->with('campaign')->latest()->take(5)->get(),
+            'myCampaigns' => $isBrand ? $user->campaigns()->latest()->take(5)->get() : collect(),
+            'myApplications' => $isBrand ? collect() : $user->applications()->with('campaign')->latest()->take(5)->get(),
             // Brief 6: profile status for the dashboard profile card.
-            'creatorProfile' => $user->creatorProfile()->first(),
-            'brandProfile' => $user->brandProfile()->first(),
+            'creatorProfile' => $isBrand ? null : $user->creatorProfile()->first(),
+            'brandProfile' => $isBrand ? $user->brandProfile()->first() : null,
             'myDeals' => $user->dealsAsBrand()->orWhere('creator_user_id', $user->id)
                 ->latest()->take(5)->get(),
-            // Dashboard UI redesign: real wallet totals (same queries as
-            // WalletController) and the stat-card figures.
-            'walletTotals' => $this->walletTotals($user->id),
-            'rightNow' => $isBrand ? $this->brandRightNow($user->id) : $this->creatorRightNow($user->id),
-        ]);
-    }
-
-    /** @return array{in_hold:int,ready:int,paid:int,escrow_held:int} */
-    private function walletTotals(int $userId): array
-    {
-        $user = User::findOrFail($userId);
-
-        return array_merge($user->walletBalanceSummary(), [
-            'paid' => (int) Payout::where('user_id', $userId)->where('status', 'paid')->sum('amount_minor'),
+            'walletTotals' => $walletTotals,
+            'rightNow' => $isBrand
+                ? $this->brandRightNow($user->id, $walletTotals['escrow_held'])
+                : $this->creatorRightNow($user->id, $walletTotals['in_hold']),
         ]);
     }
 
@@ -66,8 +62,16 @@ class DashboardController extends Controller
      * Each entry is [icon, tint, label, sub, value, href]; the blade
      * renders the label + value as a stat card.
      */
-    private function creatorRightNow(int $userId): array
+    private function creatorRightNow(int $userId, int $payoutInHold): array
     {
+        // One grouped count covers both deal cards (in progress =
+        // funded + draft submitted; drafts to send = funded).
+        $dealCounts = Deal::where('creator_user_id', $userId)
+            ->whereIn('status', ['funded', 'draft_submitted'])
+            ->groupBy('status')
+            ->selectRaw('status, COUNT(*) as total')
+            ->pluck('total', 'status');
+
         return [
             [
                 'icon' => 'clock',
@@ -82,7 +86,7 @@ class DashboardController extends Controller
                 'tint' => 'blue',
                 'label' => 'Deals in progress',
                 'sub' => 'Funded or draft submitted',
-                'value' => (string) Deal::where('creator_user_id', $userId)->whereIn('status', ['funded', 'draft_submitted'])->count(),
+                'value' => (string) ((int) ($dealCounts['funded'] ?? 0) + (int) ($dealCounts['draft_submitted'] ?? 0)),
                 'href' => route('dashboard').'#my-deals',
             ],
             [
@@ -90,7 +94,7 @@ class DashboardController extends Controller
                 'tint' => 'orange',
                 'label' => 'Drafts to send',
                 'sub' => 'Funded deals waiting on your draft',
-                'value' => (string) Deal::where('creator_user_id', $userId)->where('status', 'funded')->count(),
+                'value' => (string) (int) ($dealCounts['funded'] ?? 0),
                 'href' => route('dashboard').'#my-deals',
             ],
             [
@@ -98,7 +102,7 @@ class DashboardController extends Controller
                 'tint' => 'green',
                 'label' => 'Payout in hold',
                 'sub' => 'Released after the 7-day hold',
-                'value' => Money::format((int) Payout::where('user_id', $userId)->where('status', 'held')->sum('amount_minor')),
+                'value' => Money::format($payoutInHold),
                 'href' => route('wallet.index'),
             ],
         ];
@@ -110,7 +114,7 @@ class DashboardController extends Controller
      * [icon, tint, label, sub, value, href]; the blade renders the label
      * + value as a stat card.
      */
-    private function brandRightNow(int $userId): array
+    private function brandRightNow(int $userId, int $escrowHeld): array
     {
         return [
             [
@@ -142,7 +146,7 @@ class DashboardController extends Controller
                 'tint' => 'green',
                 'label' => 'In escrow',
                 'sub' => 'Funds held on your deals',
-                'value' => Money::format((int) EscrowHold::whereHas('deal', fn ($q) => $q->where('brand_user_id', $userId))->whereIn('status', ['held', 'in_payout_hold', 'disputed'])->sum('amount_minor')),
+                'value' => Money::format($escrowHeld),
                 'href' => route('wallet.index'),
             ],
         ];

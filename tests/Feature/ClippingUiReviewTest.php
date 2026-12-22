@@ -59,10 +59,11 @@ class ClippingUiReviewTest extends TestCase
     public function test_campaign_deadline_shows_ends_date_when_set(): void
     {
         $brand = $this->brand();
-        $this->postCampaign($brand, ['deadline' => '2026-12-31']);
+        $deadline = now()->addDays(9);
+        $this->postCampaign($brand, ['deadline' => $deadline->toDateString()]);
 
         $this->actingAs($brand)->get('/clipping/campaigns')->assertOk()
-            ->assertSee('Ends Dec 31, 2026');
+            ->assertSee('Ends '.$deadline->format('M j, Y'));
     }
 
     public function test_campaign_without_a_deadline_shows_no_ends_date(): void

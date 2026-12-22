@@ -48,7 +48,7 @@ class SchedulerHeartbeat
         }
     }
 
-    /** @return array<string, array{last_success_at: ?Carbon, last_failure_at: ?Carbon}> keyed by job */
+    /** @return array<string, array{last_success_at: ?Carbon, last_failure_at: ?Carbon, last_error: ?string}> keyed by job */
     public static function all(): array
     {
         try {
@@ -56,12 +56,13 @@ class SchedulerHeartbeat
                 return [];
             }
 
-            $rows = DB::table('scheduled_job_heartbeats')->get(['job', 'last_success_at', 'last_failure_at']);
+            $rows = DB::table('scheduled_job_heartbeats')->get(['job', 'last_success_at', 'last_failure_at', 'last_error']);
             $out = [];
             foreach ($rows as $row) {
                 $out[$row->job] = [
                     'last_success_at' => $row->last_success_at ? Carbon::parse($row->last_success_at) : null,
                     'last_failure_at' => $row->last_failure_at ? Carbon::parse($row->last_failure_at) : null,
+                    'last_error' => $row->last_error ?? null,
                 ];
             }
 

@@ -29,7 +29,14 @@ class LoginController extends Controller
         ]);
 
         $login = trim((string) $request->input('login'));
-        $key = 'login:'.Str::lower($login).'|'.$request->ip();
+        // Key the limiter on the same normalized identity the credential
+        // lookup uses, so phone format variants of one number (01...,
+        // +8801..., spaced/dashed) share a single attempt bucket instead
+        // of each getting its own.
+        $identity = Phone::looksLikePhone($login)
+            ? (Phone::normalize($login) ?? Str::lower($login))
+            : Str::lower($login);
+        $key = 'login:'.$identity.'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             throw ValidationException::withMessages([
@@ -67,7 +74,14 @@ class LoginController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();
-        $request->session()->invalidate();
+        // Both guards share one session. Full invalidation would also
+        // sign out a concurrent admin session, so when an admin is
+        // signed in, rotate the session id (keeping its data) instead.
+        if (Auth::guard('admin')->check()) {
+            $request->session()->regenerate();
+        } else {
+            $request->session()->invalidate();
+        }
         $request->session()->regenerateToken();
 
         return redirect()->route('home');

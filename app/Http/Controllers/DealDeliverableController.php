@@ -32,6 +32,10 @@ class DealDeliverableController extends Controller
     {
         abort_unless($deal->brand_user_id === auth()->id(), 403);
         abort_unless($deliverable->deal_id === $deal->id, 404);
+        // Only a submitted draft can be sent back: flipping a pending,
+        // approved or posted deliverable would corrupt the revision count
+        // (round 3+ carries a fee) and bypass the draft-review flow.
+        abort_unless($deliverable->status === 'draft_submitted', 422, 'Only a submitted draft can be sent back for revision.');
 
         $deliverable->forceFill(['status' => 'revision_requested'])->save();
 

@@ -26,7 +26,7 @@
                 <input class="inp" id="video" name="video" type="file" accept="video/mp4,video/quicktime,video/webm" required>
                 @error('video')<div class="ferr">{{ $message }}</div>@enderror</div>
             <div class="fld"><label for="thumbnail">Thumbnail image (optional, up to 5 MB)</label>
-                <input class="inp" id="thumbnail" name="thumbnail" type="file" accept="image/*">
+                <input class="inp" id="thumbnail" name="thumbnail" type="file" accept="image/jpeg,image/png,image/webp">
                 @error('thumbnail')<div class="ferr">{{ $message }}</div>@enderror</div>
             <div class="fld"><label for="price">Non-exclusive price (BDT)</label>
                 <input class="inp" id="price" name="price" type="number" min="100" step="1" value="{{ old('price') }}" required>

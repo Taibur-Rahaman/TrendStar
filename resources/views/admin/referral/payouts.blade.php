@@ -18,6 +18,7 @@
             </div>
             <button class="btn or" type="submit">Build totals</button>
         </form>
+        <p class="xs mute" style="margin-top:8px">Rows finalised within the last {{ (int) config('referral.payout_hold_days', 7) }} day(s) are still on hold and are skipped; run the same month again once the hold has passed. Change the hold under Platform settings.</p>
     </div>
 
     <div class="glass panel" style="margin-top:16px">

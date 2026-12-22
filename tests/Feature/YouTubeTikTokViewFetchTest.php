@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Domain\Clipping\ClippingDealService;
 use App\Domain\Clipping\ClippingViewRefreshService;
+use App\Domain\Social\InstagramSocialApiClient;
 use App\Domain\Social\MetaGraphSocialApiClient;
 use App\Domain\Social\SandboxSocialApiClient;
 use App\Domain\Social\SocialApiClient;
@@ -270,7 +271,10 @@ class YouTubeTikTokViewFetchTest extends TestCase
 
         $resolver = new SocialApiClientResolver;
         $this->assertNull($resolver->forPlatform(SocialPlatform::Facebook));
-        $this->assertNull($resolver->forPlatform(SocialPlatform::Instagram));
+        // Instagram's composite needs no project-level config
+        // (creator-connected insights use the creator's own token,
+        // PLAN.md §5.3b) and no-ops dormant without one.
+        $this->assertInstanceOf(InstagramSocialApiClient::class, $resolver->forPlatform(SocialPlatform::Instagram));
         $this->assertNull($resolver->forPlatform(SocialPlatform::Youtube));
         // TikTok needs no project-level config (creator token only).
         $this->assertInstanceOf(TikTokDisplayApiClient::class, $resolver->forPlatform(SocialPlatform::Tiktok));
@@ -278,7 +282,7 @@ class YouTubeTikTokViewFetchTest extends TestCase
         config(['services.meta.client_id' => 'app-id', 'services.meta.client_secret' => 'app-secret']);
         config(['services.youtube.api_key' => 'yt-key-123']);
         $this->assertInstanceOf(MetaGraphSocialApiClient::class, $resolver->forPlatform(SocialPlatform::Facebook));
-        $this->assertInstanceOf(MetaGraphSocialApiClient::class, $resolver->forPlatform(SocialPlatform::Instagram));
+        $this->assertInstanceOf(InstagramSocialApiClient::class, $resolver->forPlatform(SocialPlatform::Instagram));
         $this->assertInstanceOf(YoutubeApiClient::class, $resolver->forPlatform(SocialPlatform::Youtube));
     }
 

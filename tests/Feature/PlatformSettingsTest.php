@@ -54,7 +54,7 @@ class PlatformSettingsTest extends TestCase
                 ->assertOk()->assertSee('Set by the owner')->getContent();
 
             // No form field for any locked money key or the enrolment bonus.
-            foreach (['creator_commission_percent', 'monthly_cashback_percent', 'brand_fee_percent', 'payout_hold_days', 'referral_total_cap_bps', 'enrollment_bonus', 'sponsor_premium'] as $locked) {
+            foreach (['creator_commission_percent', 'monthly_cashback_percent', 'brand_fee_percent', 'payout_hold_days', 'referral_total_cap_bps', 'enrollment_bonus'] as $locked) {
                 $this->assertStringNotContainsString('name="'.$locked, $html);
             }
 
@@ -72,8 +72,11 @@ class PlatformSettingsTest extends TestCase
             $this->assertStringContainsString('20% of deal', $html);
         }
 
+        // Sponsor Premium price is editable now (like Brand Pro / Creator
+        // Boost), so it shows as a form field, not a read-only row.
         $this->actingAs($this->admin, 'admin')->get(route('admin.settings.platform.index', ['group' => 'subscriptions']))
-            ->assertSee('Sponsor Premium price')->assertSee('BDT 999 / month')->assertSee('0 (not payable)');
+            ->assertSee('Sponsor Premium price (poisha)')->assertSee('name="sponsor_premium_price_minor"', false)
+            ->assertDontSee('BDT 999 / month')->assertSee('0 (not payable)');
     }
 
     public function test_change_is_saved_applied_and_audited_with_old_and_new(): void

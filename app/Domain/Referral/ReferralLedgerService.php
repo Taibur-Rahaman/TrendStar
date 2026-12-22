@@ -13,9 +13,9 @@ use App\Models\ReferralLedger;
 use App\Models\ReferralPartnerHistory;
 use App\Models\ReferralPayout;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use App\Support\Phone;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -44,24 +44,32 @@ final class ReferralLedgerService
 
     public function issueCode(User $user, ?string $displayName = null): ReferralCode
     {
-        $existing = ReferralCode::query()
-            ->where('user_id', $user->id)
-            ->where('status', ReferralCode::STATUS_ACTIVE)
-            ->first();
+        return DeadlockRetry::transaction(function () use ($user, $displayName) {
+            // Lock the user row: simultaneous first issues for one
+            // user (e.g. two claim activations for different brands)
+            // serialise and return the one code, instead of the
+            // loser hitting unique(user_id) and rolling back.
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
 
-        if ($existing !== null) {
-            return $existing;
-        }
+            $existing = ReferralCode::query()
+                ->where('user_id', $user->id)
+                ->where('status', ReferralCode::STATUS_ACTIVE)
+                ->first();
 
-        do {
-            $code = $this->referral->generateCode($displayName ?? $user->name);
-        } while (ReferralCode::query()->where('code', $code)->exists());
+            if ($existing !== null) {
+                return $existing;
+            }
 
-        return ReferralCode::create([
-            'user_id' => $user->id,
-            'code' => $code,
-            'status' => ReferralCode::STATUS_ACTIVE,
-        ]);
+            do {
+                $code = $this->referral->generateCode($displayName ?? $user->name);
+            } while (ReferralCode::query()->where('code', $code)->exists());
+
+            return ReferralCode::create([
+                'user_id' => $user->id,
+                'code' => $code,
+                'status' => ReferralCode::STATUS_ACTIVE,
+            ]);
+        });
     }
 
     public function findCode(string $code): ?ReferralCode
@@ -109,11 +117,20 @@ final class ReferralLedgerService
             $referrer->name,
         );
 
-        if ($this->identityAlreadyPlaced($brand, $identityHash)) {
-            return false;
-        }
+        return DeadlockRetry::transaction(function () use ($brand, $referrer, $identityHash) {
+            // Lock the brand profile and run both guards from locked
+            // state: the first verified claim wins, so a brand that
+            // already has a first referrer is never displaced by a
+            // simultaneous second bind/activation, and one identity
+            // cannot take two places for the same brand.
+            BrandProfile::query()->whereKey($brand->id)->lockForUpdate()->firstOrFail();
+            $brand->refresh();
 
-        DB::transaction(function () use ($brand, $referrer, $identityHash) {
+            if ($brand->current_first_referrer_user_id !== null
+                || $this->identityAlreadyPlaced($brand, $identityHash)) {
+                return false;
+            }
+
             ReferralCodeUse::create([
                 'referral_code_id' => $this->issueCode($referrer)->id,
                 'brand_profile_id' => $brand->id,
@@ -125,9 +142,9 @@ final class ReferralLedgerService
                 'current_first_referrer_user_id' => $referrer->id,
                 'partner_since' => $brand->partner_since ?? now(),
             ])->save();
-        });
 
-        return true;
+            return true;
+        });
     }
 
     private function identityAlreadyPlaced(BrandProfile $brand, string $identityHash): bool
@@ -168,6 +185,18 @@ final class ReferralLedgerService
      */
     public function recordCompletedDeal(Deal $deal): ?ReferralLedger
     {
+        return DeadlockRetry::transaction(fn () => $this->recordCompletedDealLocked($deal));
+    }
+
+    private function recordCompletedDealLocked(Deal $deal): ?ReferralLedger
+    {
+        // Lock deal -> brand profile and re-read: simultaneous terminal
+        // transitions of one deal, or of two deals of one brand, cannot
+        // duplicate the ledger row (unique(deal_id) also backs this) or
+        // both take the same brand deal number.
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         if (! in_array($deal->status, self::TERMINAL_STATUSES, true)) {
             return null;
         }
@@ -178,7 +207,7 @@ final class ReferralLedgerService
             return $existing;
         }
 
-        $brand = BrandProfile::query()->where('user_id', $deal->brand_user_id)->first();
+        $brand = BrandProfile::query()->where('user_id', $deal->brand_user_id)->lockForUpdate()->first();
 
         if ($brand === null) {
             return null;
@@ -199,7 +228,7 @@ final class ReferralLedgerService
             $positionUserId !== null && ! $samePersonBothTiers,
         );
 
-        return DB::transaction(function () use ($deal, $brand, $dealNumber, $firstUserId, $positionUserId, $split) {
+        return DeadlockRetry::transaction(function () use ($deal, $brand, $dealNumber, $firstUserId, $positionUserId, $split) {
             $ledger = ReferralLedger::create([
                 'deal_id' => $deal->id,
                 'brand_profile_id' => $brand->id,
@@ -284,25 +313,33 @@ final class ReferralLedgerService
      */
     public function reassignPositionHolder(BrandProfile $brand, User $newHolder, Admin $admin, ?string $reason = null): void
     {
-        $firstIdentity = $brand->current_first_referrer_user_id !== null
-            ? ReferralService::identityHash(
-                (int) $brand->current_first_referrer_user_id,
-                Phone::normalize(User::find($brand->current_first_referrer_user_id)?->phone),
-                (string) User::find($brand->current_first_referrer_user_id)?->name,
-            )
-            : null;
+        DeadlockRetry::transaction(function () use ($brand, $newHolder, $admin, $reason) {
+            // Lock the brand profile and compute the first-referrer
+            // identity from locked state: a reassign racing a claim
+            // activation/bind serialises, so the same person cannot
+            // end up holding both places, and simultaneous reassigns
+            // record the true previous holder in history.
+            BrandProfile::query()->whereKey($brand->id)->lockForUpdate()->firstOrFail();
+            $brand->refresh();
 
-        $newIdentity = ReferralService::identityHash(
-            (int) $newHolder->id,
-            Phone::normalize($newHolder->phone),
-            $newHolder->name,
-        );
+            $firstIdentity = $brand->current_first_referrer_user_id !== null
+                ? ReferralService::identityHash(
+                    (int) $brand->current_first_referrer_user_id,
+                    Phone::normalize(User::find($brand->current_first_referrer_user_id)?->phone),
+                    (string) User::find($brand->current_first_referrer_user_id)?->name,
+                )
+                : null;
 
-        if ($firstIdentity !== null && hash_equals($firstIdentity, $newIdentity)) {
-            throw new InvalidArgumentException('One person cannot hold both places for the same brand.');
-        }
+            $newIdentity = ReferralService::identityHash(
+                (int) $newHolder->id,
+                Phone::normalize($newHolder->phone),
+                $newHolder->name,
+            );
 
-        DB::transaction(function () use ($brand, $newHolder, $admin, $reason) {
+            if ($firstIdentity !== null && hash_equals($firstIdentity, $newIdentity)) {
+                throw new InvalidArgumentException('One person cannot hold both places for the same brand.');
+            }
+
             ReferralPartnerHistory::create([
                 'brand_profile_id' => $brand->id,
                 'partner_user_id' => $newHolder->id,
@@ -389,10 +426,29 @@ final class ReferralLedgerService
         $payouts = new EloquentCollection;
 
         foreach ($totals as $userId => $totalMinor) {
-            $payouts->push(ReferralPayout::updateOrCreate(
-                ['user_id' => $userId, 'period_month' => $period],
-                ['total_minor' => $totalMinor, 'currency' => 'BDT', 'status' => ReferralPayout::STATUS_PENDING],
-            ));
+            // Lock the payee's user row, then any existing payout row:
+            // simultaneous aggregates for one payee serialise (instead of
+            // one hitting unique(user_id, period_month)), and an
+            // aggregate racing mark-paid re-reads the paid status under
+            // the payout lock before writing.
+            $payouts->push(DeadlockRetry::transaction(function () use ($userId, $period, $totalMinor) {
+                User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+
+                $existing = ReferralPayout::query()
+                    ->where('user_id', $userId)->where('period_month', $period)
+                    ->lockForUpdate()->first();
+                // A payout already marked paid must never be resurrected to
+                // pending by re-running the aggregate for the same period —
+                // that would make the same money payable a second time.
+                if ($existing !== null && $existing->status === ReferralPayout::STATUS_PAID) {
+                    return $existing;
+                }
+
+                return ReferralPayout::updateOrCreate(
+                    ['user_id' => $userId, 'period_month' => $period],
+                    ['total_minor' => $totalMinor, 'currency' => 'BDT', 'status' => ReferralPayout::STATUS_PENDING],
+                );
+            }));
         }
 
         return $payouts;
@@ -401,14 +457,23 @@ final class ReferralLedgerService
     /** Record a payout as paid: channel + external reference only, no gateway call. */
     public function markPayoutPaid(ReferralPayout $payout, string $channel, ?string $externalReference, Admin $admin): ReferralPayout
     {
-        $payout->forceFill([
-            'payout_channel' => $channel,
-            'external_reference' => $externalReference,
-            'status' => ReferralPayout::STATUS_PAID,
-            'paid_at' => now(),
-            'paid_by_admin_id' => $admin->id,
-        ])->save();
+        return DeadlockRetry::transaction(function () use ($payout, $channel, $externalReference, $admin) {
+            ReferralPayout::query()->whereKey($payout->id)->lockForUpdate()->firstOrFail();
+            $payout->refresh();
 
-        return $payout->refresh();
+            if ($payout->status === ReferralPayout::STATUS_PAID) {
+                throw new InvalidArgumentException('This payout was already marked paid.');
+            }
+
+            $payout->forceFill([
+                'payout_channel' => $channel,
+                'external_reference' => $externalReference,
+                'status' => ReferralPayout::STATUS_PAID,
+                'paid_at' => now(),
+                'paid_by_admin_id' => $admin->id,
+            ])->save();
+
+            return $payout->refresh();
+        });
     }
 }

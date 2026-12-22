@@ -43,7 +43,7 @@ class ProfileController extends Controller
             'billing_name' => ['nullable', 'string', 'max:190'],
             'billing_address' => ['nullable', 'string', 'max:500'],
             'billing_tax_id' => ['nullable', 'string', 'max:60'],
-            'logo' => array_merge(['nullable'], WebpImage::RULES),
+            'logo' => array_merge(['nullable'], WebpImage::RULES, [WebpImage::decodableRule()]),
         ], [
             'contact_email.required_without' => 'Add a contact email or phone number.',
             'contact_phone.required_without' => 'Add a contact email or phone number.',
@@ -76,13 +76,28 @@ class ProfileController extends Controller
             'billing_tax_id' => $data['billing_tax_id'] ?? null,
         ]);
 
+        // Orphan sweep: delete the old logo only after the new path is
+        // safely saved. Deleting it first meant a failed save left the
+        // row pointing at a deleted file and the new upload orphaned.
+        $oldLogo = null;
+        $newLogo = null;
         if ($request->hasFile('logo')) {
-            $old = $profile->logo_path;
-            $profile->logo_path = WebpImage::store($request->file('logo'), 'brands/'.$user->id, 600);
-            WebpImage::delete($old);
+            $oldLogo = $profile->logo_path;
+            $newLogo = WebpImage::store($request->file('logo'), 'brands/'.$user->id, 600);
+            $profile->logo_path = $newLogo;
         }
 
-        $profile->save();
+        try {
+            $profile->save();
+        } catch (\Throwable $e) {
+            WebpImage::delete($newLogo);
+
+            throw $e;
+        }
+
+        if ($newLogo !== null && $oldLogo !== $newLogo) {
+            WebpImage::delete($oldLogo);
+        }
 
         return redirect()->route('brand.profile.edit')->with('status', $creating ? 'Brand profile created.' : 'Brand profile saved.');
     }

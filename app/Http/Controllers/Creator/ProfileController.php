@@ -59,7 +59,7 @@ class ProfileController extends Controller
             'audience_age_range' => ['nullable', Rule::in(ProfileOptions::AUDIENCE_AGE_RANGES)],
             'audience_locations' => ['nullable', 'string', 'max:200'],
             'available_for_work' => ['nullable', 'boolean'],
-            'photo' => array_merge(['nullable'], WebpImage::RULES),
+            'photo' => array_merge(['nullable'], WebpImage::RULES, [WebpImage::decodableRule()]),
         ], [
             'handles.*.regex' => 'Use only the handle, for example @yourname, not a full link.',
             'niches.required' => 'Pick at least one niche.',
@@ -117,17 +117,29 @@ class ProfileController extends Controller
         }
         $profile->fill($attributes);
 
+        // Orphan sweep: delete the old photo only after the new path is
+        // safely saved. Deleting it first meant a failed save left the
+        // row pointing at a deleted file and the new upload orphaned.
+        $oldPhoto = null;
+        $newPhoto = null;
         if ($request->hasFile('photo')) {
-            $old = $profile->photo_path;
-            $path = WebpImage::store($request->file('photo'), 'creators/'.$user->id);
-            $profile->photo_path = $path;
-            $profile->avatar_path = $path;
-            if ($old && $old !== $path) {
-                WebpImage::delete($old);
-            }
+            $oldPhoto = $profile->photo_path;
+            $newPhoto = WebpImage::store($request->file('photo'), 'creators/'.$user->id);
+            $profile->photo_path = $newPhoto;
+            $profile->avatar_path = $newPhoto;
         }
 
-        $profile->save();
+        try {
+            $profile->save();
+        } catch (\Throwable $e) {
+            WebpImage::delete($newPhoto);
+
+            throw $e;
+        }
+
+        if ($newPhoto !== null && $oldPhoto && $oldPhoto !== $newPhoto) {
+            WebpImage::delete($oldPhoto);
+        }
 
         return redirect()->route('creator.profile.edit')->with('status', $creating
             ? 'Profile created. Add your rate card, services and best Reels below.'

@@ -5,6 +5,7 @@ namespace App\Domain\Payments;
 use App\Enums\PayoutMethod;
 use App\Models\Deal;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use Illuminate\Support\Facades\Log;
 use InvalidArgumentException;
 use RuntimeException;
@@ -26,6 +27,14 @@ final class DealPayoutService
      */
     public function selectMethod(Deal $deal, PayoutMethod $method, string $channel, array $details = []): Deal
     {
+        return DeadlockRetry::transaction(fn () => $this->selectMethodLocked($deal, $method, $channel, $details));
+    }
+
+    private function selectMethodLocked(Deal $deal, PayoutMethod $method, string $channel, array $details): Deal
+    {
+        // Lock + re-read so a rail switch cannot race funding/payout.
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
         // Eager-load the campaign up front: strict mode forbids lazy-loading it later.
         $deal->loadMissing('campaign');
 
@@ -73,6 +82,23 @@ final class DealPayoutService
      */
     public function confirmReceipt(Deal $deal, User $creator): Deal
     {
+        $deal = DeadlockRetry::transaction(fn () => $this->confirmReceiptLocked($deal, $creator));
+
+        // Logged after commit, once: inside the transaction a
+        // deadlock retry would write the log line twice.
+        Log::info('deal.receipt_confirmed', [
+            'deal_id' => $deal->id,
+            'creator_user_id' => $creator->id,
+            'method' => $deal->payout_method,
+        ]);
+
+        return $deal;
+    }
+
+    private function confirmReceiptLocked(Deal $deal, User $creator): Deal
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
         $deal->loadMissing('campaign');
 
         if ((int) $deal->creator_user_id !== (int) $creator->id) {
@@ -106,12 +132,6 @@ final class DealPayoutService
             'payout_confirmed_at' => $now,
             'payout_confirmed_by' => $creator->id,
         ])->save();
-
-        Log::info('deal.receipt_confirmed', [
-            'deal_id' => $deal->id,
-            'creator_user_id' => $creator->id,
-            'method' => $deal->payout_method,
-        ]);
 
         return $deal->refresh();
     }

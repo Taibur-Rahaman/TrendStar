@@ -30,6 +30,10 @@ class ClaimController extends Controller
 
         $brand = BrandProfile::findOrFail($data['brand_profile_id']);
 
+        // The brand's own owner cannot claim to have brought themself
+        // here. ClaimService::submit() enforces the same rule.
+        abort_unless((int) $brand->user_id !== (int) $request->user()->id, 403, 'You cannot claim your own brand.');
+
         $claims->submit($brand, $request->user(), [
             'claimant_name' => $data['claimant_name'],
             'claimant_phone' => $data['claimant_phone'] ?? null,

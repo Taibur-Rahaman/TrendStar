@@ -7,6 +7,7 @@ use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
 use App\Domain\Payments\GatewayStub;
 use App\Domain\Referral\ReferralLedgerService;
+use App\Domain\Social\SocialApiClientResolver;
 use App\Domain\Verification\PayoutIdentityCheck;
 use App\Models\Campaign;
 use App\Models\CampaignApplication;
@@ -17,6 +18,7 @@ use App\Models\EscrowHold;
 use App\Models\Payout;
 use App\Models\User;
 use App\Models\WalletLedgerEntry;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
@@ -87,17 +89,24 @@ final class ClippingDealService
 
     public function hire(Campaign $campaign, CampaignApplication $application): Deal
     {
-        if (! $campaign->is_clipping) {
-            throw new InvalidArgumentException('This campaign is not a clipping campaign.');
-        }
-        if ((int) $application->campaign_id !== (int) $campaign->id) {
-            throw new InvalidArgumentException('Application does not belong to this campaign.');
-        }
-        if ($application->status === 'hired') {
-            throw new InvalidArgumentException('This application was already hired.');
-        }
+        return DeadlockRetry::transaction(function () use ($campaign, $application) {
+            // Lock application -> campaign (same order as HireService)
+            // and re-read both before the hired check.
+            CampaignApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+            $application->refresh();
+            Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+            $campaign->refresh();
 
-        return DB::transaction(function () use ($campaign, $application) {
+            if (! $campaign->is_clipping) {
+                throw new InvalidArgumentException('This campaign is not a clipping campaign.');
+            }
+            if ((int) $application->campaign_id !== (int) $campaign->id) {
+                throw new InvalidArgumentException('Application does not belong to this campaign.');
+            }
+            if ($application->status === 'hired') {
+                throw new InvalidArgumentException('This application was already hired.');
+            }
+
             $budgetMinor = (int) $campaign->budget_max_minor;
 
             $deal = Deal::create([
@@ -142,6 +151,17 @@ final class ClippingDealService
      */
     public function fund(Deal $deal): Deal
     {
+        // Single-attempt on purpose: the gateway charge runs inside
+        // this transaction, so a deadlock retry could charge twice
+        // once a live gateway replaces the stub (see DeadlockRetry).
+        return DB::transaction(fn () => $this->fundLocked($deal));
+    }
+
+    private function fundLocked(Deal $deal): Deal
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         if ($deal->status !== 'awaiting_escrow') {
             throw new InvalidArgumentException('Only a deal awaiting escrow can be funded.');
         }
@@ -166,7 +186,10 @@ final class ClippingDealService
     /** Creator posts on their own page and submits the link: the 30-day window starts. */
     public function submitPostLink(Deal $deal, string $postUrl, ?CarbonInterface $now = null): ClippingDeal
     {
-        $clipping = $deal->clippingDeal
+        // Fast-path refusal from fresh state, before any resolution
+        // work. The authoritative check repeats under the lock below.
+        $deal->refresh();
+        $clipping = ClippingDeal::query()->where('deal_id', $deal->id)->first()
             ?? throw new InvalidArgumentException('This deal is not a clipping deal.');
 
         if ($deal->status !== 'funded') {
@@ -176,34 +199,60 @@ final class ClippingDealService
             throw new InvalidArgumentException('The post link was already submitted.');
         }
 
+        // Facebook view fetch (DESIGN.md §8.6, G6): resolve the pasted
+        // link into platform + video ID so the nightly refresh can
+        // fetch that video's views. Canonical links resolve offline;
+        // fb.watch / share short links are followed server-side
+        // (SSRF-hardened allowlist inside FacebookShortLinkResolver —
+        // no other host is ever fetched, so https://example.com/post/1
+        // still just stores opaque); a numeric-page /posts/<id> link
+        // resolves via its Graph video attachment when the Meta client
+        // + a connected creator account exist. Anything unresolvable
+        // leaves both columns NULL and stores the opaque post_url
+        // exactly as before; the nightly refresh / hold-check retry
+        // resolution for short/post links that failed here.
+        //
+        // Resolution may fetch over HTTP, so it happens here, BEFORE
+        // any row lock is taken — never hold the deal/clipping locks
+        // across a network call. A concurrent submit that wins the
+        // lock first makes this one refuse below and discard its
+        // resolved result.
+        $resolved = (new ClippingPostLinkResolver(new SocialApiClientResolver))
+            ->resolve($postUrl, (int) $deal->creator_user_id);
+
         $now = $now ?? now();
         $windowEnd = CarbonImmutable::instance($now)->addDays(ClippingEarnings::windowDays());
 
-        $clipping->forceFill([
-            'post_url' => $postUrl,
-            'posted_at' => $now,
-            'view_window_start' => $now,
-            'view_window_end' => $windowEnd,
-        ])->save();
+        return DeadlockRetry::transaction(function () use ($deal, $clipping, $postUrl, $resolved, $now, $windowEnd) {
+            // Lock deal -> clipping deal (same order as finalize) and
+            // re-read both: a simultaneous double-submit serialises,
+            // and the loser refuses instead of overwriting the
+            // winner's post link and restarting the 30-day window.
+            Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+            $deal->refresh();
+            ClippingDeal::query()->whereKey($clipping->id)->lockForUpdate()->firstOrFail();
+            $clipping->refresh();
 
-        // Facebook view fetch (DESIGN.md §8.6): persist the platform +
-        // video ID resolved from the pasted link so the nightly refresh
-        // can fetch that video's views. Unresolvable links (short links,
-        // /posts/<id>, non-video URLs) leave both columns NULL and store
-        // the opaque post_url exactly as before — no host allowlist here
-        // (existing tests post https://example.com/post/1).
-        $resolved = (new VideoUrlResolver)->resolveVideo($postUrl);
+            if ($deal->status !== 'funded') {
+                throw new InvalidArgumentException('The post link can only be submitted after the brand funds escrow.');
+            }
+            if ($clipping->isPosted()) {
+                throw new InvalidArgumentException('The post link was already submitted.');
+            }
 
-        if ($resolved !== null) {
             $clipping->forceFill([
-                'post_platform' => $resolved['platform'],
-                'external_video_id' => $resolved['video_id'],
+                'post_url' => $postUrl,
+                'posted_at' => $now,
+                'view_window_start' => $now,
+                'view_window_end' => $windowEnd,
+                'post_platform' => $resolved['platform'] ?? null,
+                'external_video_id' => $resolved['video_id'] ?? null,
             ])->save();
-        }
 
-        $deal->forceFill(['status' => 'posted'])->save();
+            $deal->forceFill(['status' => 'posted'])->save();
 
-        return $clipping->fresh();
+            return $clipping->fresh();
+        });
     }
 
     /**
@@ -247,17 +296,27 @@ final class ClippingDealService
         $now = $now ?? now();
         $deal = $clipping->deal;
 
-        if (! $clipping->isPosted() || $deal->status !== 'posted') {
-            return null;
-        }
-        if (! $clipping->windowHasEnded($now)) {
-            return null;
-        }
-        if ($clipping->fake_view_flagged) {
-            return null;
-        }
+        return DeadlockRetry::transaction(function () use ($clipping, $deal, $now) {
+            // Lock deal -> clipping deal and re-read state, so a
+            // concurrent finalize cannot queue a second payout/refund.
+            Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+            $deal->refresh();
+            ClippingDeal::query()->whereKey($clipping->id)->lockForUpdate()->firstOrFail();
+            $clipping->refresh();
 
-        return DB::transaction(function () use ($clipping, $deal, $now) {
+            if (! $clipping->isPosted() || $deal->status !== 'posted') {
+                return null;
+            }
+            if (! $clipping->windowHasEnded($now)) {
+                return null;
+            }
+            if ($clipping->fake_view_flagged) {
+                return null;
+            }
+
+            // Serialise the monthly deal-number count per creator.
+            User::query()->whereKey($deal->creator_user_id)->lockForUpdate()->firstOrFail();
+
             $views = ClippingEarnings::countedViews($clipping, $now);
             $earnings = ClippingEarnings::earningsMinor($clipping, $now);
 

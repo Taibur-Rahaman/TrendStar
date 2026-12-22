@@ -4,6 +4,7 @@ namespace App\Domain\Whitelisting;
 
 use App\Models\Deal;
 use App\Models\WhitelistingLicense;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
 
@@ -53,15 +54,28 @@ final class WhitelistingService
     /** The 1-click step: starts the licence clock. */
     public function activate(WhitelistingLicense $license, ?CarbonInterface $at = null): WhitelistingLicense
     {
-        $now = $at ?? now();
+        return DeadlockRetry::transaction(function () use ($license, $at) {
+            // Lock + re-read: only a requested licence can be
+            // activated — a simultaneous double-activate serialises
+            // and the loser refuses instead of resetting the clock
+            // and extending the licence by a full duration.
+            WhitelistingLicense::query()->whereKey($license->id)->lockForUpdate()->firstOrFail();
+            $license->refresh();
 
-        $license->forceFill([
-            'status' => 'active',
-            'activated_at' => $now,
-            'expires_at' => $now->copy()->addDays($license->duration_days),
-        ])->save();
+            if ($license->status !== 'requested') {
+                throw new InvalidArgumentException('This licence was already activated.');
+            }
 
-        return $license->refresh();
+            $now = $at ?? now();
+
+            $license->forceFill([
+                'status' => 'active',
+                'activated_at' => $now,
+                'expires_at' => $now->copy()->addDays($license->duration_days),
+            ])->save();
+
+            return $license->refresh();
+        });
     }
 
     private function assertDuration(int $durationDays): void

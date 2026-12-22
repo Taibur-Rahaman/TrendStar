@@ -53,6 +53,9 @@ class CampaignApplicationController extends Controller
     {
         $this->authorize('manageApplications', $campaign);
         abort_unless($application->campaign_id === $campaign->id, 404);
+        // A hired application must stay hired: flipping it back would let
+        // hire run again and create a second deal for the same application.
+        abort_if($application->status === 'hired', 422, 'This application was already hired.');
         $application->forceFill(['status' => 'shortlisted'])->save();
 
         return redirect()->route('campaigns.show', $campaign)->with('status', 'Application shortlisted.');
@@ -62,6 +65,7 @@ class CampaignApplicationController extends Controller
     {
         $this->authorize('manageApplications', $campaign);
         abort_unless($application->campaign_id === $campaign->id, 404);
+        abort_if($application->status === 'hired', 422, 'This application was already hired.');
         $application->forceFill(['status' => 'rejected'])->save();
 
         return redirect()->route('campaigns.show', $campaign)->with('status', 'Application rejected.');

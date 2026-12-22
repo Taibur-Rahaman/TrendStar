@@ -6,6 +6,7 @@ use App\Domain\Payments\EscrowService;
 use App\Models\Deal;
 use App\Models\DealDeliverable;
 use App\Models\Report;
+use App\Support\DeadlockRetry;
 use InvalidArgumentException;
 
 /**
@@ -49,6 +50,14 @@ final class DraftService
     /** Brand reviews a submitted draft. $action: approve | request_revision. */
     public function reviewDraft(Deal $deal, string $action, ?int $extraRevisionFeeMinor = null): Deal
     {
+        return DeadlockRetry::transaction(fn () => $this->reviewDraftLocked($deal, $action, $extraRevisionFeeMinor));
+    }
+
+    private function reviewDraftLocked(Deal $deal, string $action, ?int $extraRevisionFeeMinor): Deal
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         if ($deal->status !== 'draft_submitted') {
             throw new InvalidArgumentException('No draft is awaiting review on this deal.');
         }
@@ -96,12 +105,34 @@ final class DraftService
             throw new InvalidArgumentException('Final links must be Facebook, Instagram, TikTok or YouTube.');
         }
 
-        $deliverable = $deal->deliverables()->where('status', 'approved')->latest('id')->first()
-            ?? $deal->deliverables()->latest('id')->first();
-        $deliverable?->forceFill(['final_url' => $url, 'status' => 'posted', 'posted_at' => now()])->save();
-        $deal->forceFill(['posted_at' => now()])->save();
+        return DeadlockRetry::transaction(function () use ($deal, $url) {
+            // Lock the deal and re-read its status (the policy checked
+            // a possibly stale instance): a final link racing a
+            // refund/cancellation must not overwrite the posted
+            // evidence on a deal that has left the approved states.
+            // A repeat submit on an approved/paid deal stays allowed,
+            // exactly as sequentially — it serialises here so the
+            // deliverable and deal posted_at move together.
+            Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+            $deal->refresh();
 
-        return $deal->fresh();
+            if (! in_array($deal->status, ['in_hold', 'paid_out'], true)) {
+                throw new InvalidArgumentException('The draft must be approved before the final link can be posted.');
+            }
+
+            $deliverable = $deal->deliverables()->where('status', 'approved')->latest('id')->first()
+                ?? $deal->deliverables()->latest('id')->first();
+
+            if ($deliverable !== null) {
+                DealDeliverable::query()->whereKey($deliverable->id)->lockForUpdate()->firstOrFail();
+                $deliverable->refresh();
+                $deliverable->forceFill(['final_url' => $url, 'status' => 'posted', 'posted_at' => now()])->save();
+            }
+
+            $deal->forceFill(['posted_at' => now()])->save();
+
+            return $deal->fresh();
+        });
     }
 
     public function isFlagged(Deal $deal): bool
@@ -124,12 +155,23 @@ final class DraftService
         $deals = Deal::query()->where('status', 'draft_submitted')
             ->whereNotNull('auto_approve_at')->where('auto_approve_at', '<=', now())->get();
         foreach ($deals as $deal) {
-            if ($this->isFlagged($deal)) {
-                continue;
-            }
-            $deal->deliverables()->where('status', 'draft_submitted')->update(['status' => 'approved', 'approved_at' => now()]);
-            $this->escrow->finaliseApproval($deal);
-            $count++;
+            // Lock + re-read per deal: a brand revision/approval racing
+            // the scheduler must win or lose cleanly, never both apply.
+            $approved = DeadlockRetry::transaction(function () use ($deal) {
+                Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+                $deal->refresh();
+                if ($deal->status !== 'draft_submitted'
+                    || $deal->auto_approve_at === null
+                    || $deal->auto_approve_at->greaterThan(now())
+                    || $this->isFlagged($deal)) {
+                    return false;
+                }
+                $deal->deliverables()->where('status', 'draft_submitted')->update(['status' => 'approved', 'approved_at' => now()]);
+                $this->escrow->finaliseApproval($deal);
+
+                return true;
+            });
+            $count += $approved ? 1 : 0;
         }
 
         return $count;

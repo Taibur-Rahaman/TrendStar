@@ -90,18 +90,38 @@ class User extends Authenticatable
         return $this->hasMany(CampaignApplication::class);
     }
 
+    /** @var array{ready:int,in_hold:int,paid:int,escrow_held:int}|null */
+    private ?array $walletBalanceSummaryCache = null;
+
     /**
      * Dashboard UI redesign: the user's wallet totals, from the same
      * Payout / EscrowHold records the wallet page shows. No top-up flow
      * exists, so there is no "available cash" beyond these figures.
      *
-     * @return array{ready:int,in_hold:int,escrow_held:int}
+     * One grouped payout query covers ready / in-hold / paid (previously
+     * a separate sum per status), plus one escrow sum. The result is
+     * memoised on this instance: the dashboard controller and the app
+     * shell both read it in the same request, and a fresh instance (the
+     * next request) re-reads from the database.
+     *
+     * @return array{ready:int,in_hold:int,paid:int,escrow_held:int}
      */
     public function walletBalanceSummary(): array
     {
-        return [
-            'ready' => (int) Payout::where('user_id', $this->id)->whereIn('status', ['ready', 'processing'])->sum('amount_minor'),
-            'in_hold' => (int) Payout::where('user_id', $this->id)->where('status', 'held')->sum('amount_minor'),
+        if ($this->walletBalanceSummaryCache !== null) {
+            return $this->walletBalanceSummaryCache;
+        }
+
+        $byStatus = Payout::where('user_id', $this->id)
+            ->whereIn('status', ['ready', 'processing', 'held', 'paid'])
+            ->groupBy('status')
+            ->selectRaw('status, SUM(amount_minor) as total')
+            ->pluck('total', 'status');
+
+        return $this->walletBalanceSummaryCache = [
+            'ready' => (int) ($byStatus['ready'] ?? 0) + (int) ($byStatus['processing'] ?? 0),
+            'in_hold' => (int) ($byStatus['held'] ?? 0),
+            'paid' => (int) ($byStatus['paid'] ?? 0),
             'escrow_held' => (int) EscrowHold::whereHas('deal', fn ($q) => $q->where('brand_user_id', $this->id))
                 ->whereIn('status', ['held', 'in_payout_hold', 'disputed'])->sum('amount_minor'),
         ];
@@ -210,18 +230,27 @@ class User extends Authenticatable
      * Light view (Brief 8c): someone who signed up through an invite link
      * and has neither a profile nor a deal yet sees only the invite area.
      */
+    private ?bool $isInviteLightCache = null;
+
     public function isInviteLight(): bool
     {
+        // Memoised on this instance: the dashboard controller and the
+        // app shell (twice) ask in the same request, and each ask was
+        // up to three exists() queries for an invite-code account.
+        if ($this->isInviteLightCache !== null) {
+            return $this->isInviteLightCache;
+        }
+
         $code = $this->signupInviteCode();
         if ($code === null || $code === '') {
-            return false;
+            return $this->isInviteLightCache = false;
         }
 
         if ($this->creatorProfile()->exists() || $this->brandProfile()->exists()) {
-            return false;
+            return $this->isInviteLightCache = false;
         }
 
-        return ! Deal::query()
+        return $this->isInviteLightCache = ! Deal::query()
             ->where('brand_user_id', $this->id)
             ->orWhere('creator_user_id', $this->id)
             ->exists();

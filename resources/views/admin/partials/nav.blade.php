@@ -20,6 +20,9 @@
         ['circle-alert', 'Clipping flags', route('admin.clipping.flags')],
         ['key-round', 'Admins', route('admin.admins.index')],
         ['clock', 'Audit log', route('admin.audit.index')],
+        ['timer', 'Scheduler health', route('admin.scheduler-health.index')],
+        ['user-plus', 'Invite codes', route('admin.invite-codes.index')],
+        ['sparkles', 'Challenges', route('admin.challenges.index')],
     ];
 @endphp
 <nav class="tabs" style="margin-top:16px;flex-wrap:wrap" aria-label="Admin">

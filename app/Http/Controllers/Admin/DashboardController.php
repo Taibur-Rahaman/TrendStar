@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Admin;
 use App\Models\BioVerification;
 use App\Models\Campaign;
 use App\Models\CreatorProfile;
@@ -10,6 +11,7 @@ use App\Models\CrmIssue;
 use App\Models\Dispute;
 use App\Models\PayoutMethod;
 use App\Models\User;
+use App\Services\Admin\AdminAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -48,7 +50,16 @@ class DashboardController extends Controller
     /** Mark all of this admin's unread system notices read. */
     public function markNotificationsRead(Request $request): RedirectResponse
     {
-        $request->user('admin')->unreadNotifications()->update(['read_at' => now()]);
+        $admin = $request->user('admin');
+        $count = $admin->unreadNotifications()->update(['read_at' => now()]);
+
+        // Acknowledging ops notices is an admin write like any other:
+        // record who cleared them and how many. A no-op click (nothing
+        // unread, nothing written) writes no audit row, matching the
+        // no-change paths in campaign / platform-settings updates.
+        if ($count > 0) {
+            AdminAudit::log($admin, 'admin.notifications_read', Admin::class, $admin->id, ['count' => $count], $request->ip());
+        }
 
         return redirect()->route('admin.dashboard');
     }

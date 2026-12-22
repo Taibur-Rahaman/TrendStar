@@ -10,7 +10,7 @@ use App\Models\Dispute;
 use App\Models\User;
 use App\Notifications\DisputeStatusChanged;
 use App\Services\Admin\AdminAudit;
-use Illuminate\Support\Facades\DB;
+use App\Support\DeadlockRetry;
 use Illuminate\Support\Facades\Notification;
 use InvalidArgumentException;
 
@@ -30,6 +30,16 @@ class DisputeService
     }
     public function open(Deal $deal, User $raiser, string $reason, string $description): Dispute
     {
+        return DeadlockRetry::transaction(fn () => $this->openLocked($deal, $raiser, $reason, $description));
+    }
+
+    private function openLocked(Deal $deal, User $raiser, string $reason, string $description): Dispute
+    {
+        // Lock the deal so simultaneous opens by the same raiser
+        // serialise on the duplicate-open check below.
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         $holdDays = (int) config('trendstar.payout_hold_days', 7);
 
         if (! DisputeWindow::canOpen($deal->approved_at, null, $holdDays)) {
@@ -38,6 +48,15 @@ class DisputeService
 
         if (! in_array($reason, Dispute::REASONS, true)) {
             throw new InvalidArgumentException("Unknown dispute reason: {$reason}");
+        }
+
+        // Double-submit guard: the same person cannot stack a second open
+        // dispute on the same deal (each open dispute could otherwise be
+        // resolved separately against the same escrow).
+        if (Dispute::query()->where('deal_id', $deal->id)
+            ->where('raised_by_user_id', $raiser->id)
+            ->where('status', 'open')->exists()) {
+            throw new InvalidArgumentException('You already have an open dispute on this deal.');
         }
 
         return Dispute::create([
@@ -107,41 +126,47 @@ class DisputeService
      */
     public function resolve(Dispute $dispute, Admin $admin, string $outcome, ?string $resolution = null, ?int $refundAmountMinor = null): Dispute
     {
-        $allowed = ['resolved_refund', 'resolved_release', 'resolved_replacement', 'closed'];
-        if (! in_array($outcome, $allowed, true)) {
-            throw new InvalidArgumentException("Unknown dispute outcome: {$outcome}");
-        }
+        // Lock dispute -> deal and re-read both inside the transaction:
+        // every guard and the refund amount are computed from locked
+        // state, so two simultaneous resolves (or a resolve racing a
+        // payout confirm) cannot both move the escrow.
+        [$dispute, $from] = DeadlockRetry::transaction(function () use ($dispute, $admin, $outcome, $resolution, $refundAmountMinor) {
+            Dispute::query()->whereKey($dispute->id)->lockForUpdate()->firstOrFail();
+            $dispute->refresh();
+            $deal = Deal::query()->whereKey($dispute->deal_id)->lockForUpdate()->firstOrFail();
+            $dispute->setRelation('deal', $deal);
 
-        if ($dispute->status === 'closed') {
-            throw new InvalidArgumentException('This dispute is already closed.');
-        }
-
-        if ($dispute->isResolved()) {
-            throw new InvalidArgumentException('This dispute is already resolved.');
-        }
-
-        if ($outcome === 'resolved_replacement') {
-            $deal = $dispute->deal;
-            if (! $this->isGuaranteeCovered($deal)) {
-                throw new InvalidArgumentException('A replacement is Guarantee-only: it applies to the first deal of this brand and creator pair.');
+            $allowed = ['resolved_refund', 'resolved_release', 'resolved_replacement', 'closed'];
+            if (! in_array($outcome, $allowed, true)) {
+                throw new InvalidArgumentException("Unknown dispute outcome: {$outcome}");
             }
-        }
 
-        if ($outcome === 'resolved_refund' && $refundAmountMinor !== null && $refundAmountMinor < 0) {
-            throw new InvalidArgumentException('A refund amount cannot be negative.');
-        }
+            if ($dispute->status === 'closed') {
+                throw new InvalidArgumentException('This dispute is already closed.');
+            }
 
-        // Resolve the refund amount BEFORE the transaction: a partial or
-        // over-escrow amount must fail with no money moved at all.
-        $refundAmount = $outcome === 'resolved_refund'
-            ? $this->refundAmountFor($dispute, $refundAmountMinor)
-            : null;
+            if ($dispute->isResolved()) {
+                throw new InvalidArgumentException('This dispute is already resolved.');
+            }
 
-        $from = $dispute->status;
+            if ($outcome === 'resolved_replacement') {
+                if (! $this->isGuaranteeCovered($deal)) {
+                    throw new InvalidArgumentException('A replacement is Guarantee-only: it applies to the first deal of this brand and creator pair.');
+                }
+            }
 
-        DB::transaction(function () use ($dispute, $admin, $outcome, $resolution, $refundAmount) {
+            if ($outcome === 'resolved_refund' && $refundAmountMinor !== null && $refundAmountMinor < 0) {
+                throw new InvalidArgumentException('A refund amount cannot be negative.');
+            }
+
+            // A partial or over-escrow amount fails with no money moved.
+            $refundAmount = $outcome === 'resolved_refund'
+                ? $this->refundAmountFor($dispute, $refundAmountMinor)
+                : null;
+
+            $from = $dispute->status;
+
             if ($outcome === 'resolved_refund') {
-                $deal = $dispute->deal;
                 [$holdsRefunded, $payoutsCancelled] = $this->escrow()->refundDeal($deal, $refundAmount, "dispute-{$dispute->id}");
                 $deal->forceFill(['status' => 'refunded'])->save();
                 AdminAudit::log($admin, 'dispute.refund_executed', Dispute::class, $dispute->id, [
@@ -153,7 +178,6 @@ class DisputeService
             }
 
             if ($outcome === 'resolved_release') {
-                $deal = $dispute->deal;
                 [$holdsReleased, $payoutsReadied] = $this->escrow()->releaseDeal($deal);
                 if ($deal->status === 'in_hold') {
                     $deal->forceFill(['status' => 'released'])->save();
@@ -172,6 +196,8 @@ class DisputeService
                 'resolved_by_admin_id' => $admin->id,
                 'resolved_at' => now(),
             ])->save();
+
+            return [$dispute, $from];
         });
 
         $dispute = $dispute->refresh();
@@ -202,6 +228,13 @@ class DisputeService
         }
 
         $heldTotal = (int) $deal->escrowHolds()->where('status', 'held')->sum('amount_minor');
+        // The deal-amount fallback applies only when NO hold rows exist.
+        // Holds that exist but are no longer held were already refunded or
+        // released — falling back to the full amount here would credit the
+        // brand a second time (e.g. a second dispute on the same deal).
+        if ($heldTotal === 0 && $deal->escrowHolds()->exists()) {
+            throw new InvalidArgumentException('The escrow for this deal is no longer held; it cannot be refunded again.');
+        }
         $fullAmount = $heldTotal > 0 ? $heldTotal : (int) $deal->amount_minor;
         $amount = $requestedMinor ?? $fullAmount;
 

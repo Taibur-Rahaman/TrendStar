@@ -54,11 +54,11 @@ class PlatformSettingsController extends Controller
      */
     private function ownerSet(): array
     {
-        $sponsor = (int) config('trendstar.subscriptions.sponsor_premium.price_minor', 0);
         $bonus = (int) config('referral.enrollment_bonus_minor', 0);
 
+        // Sponsor Premium price is editable in the subscriptions group,
+        // like Brand Pro and Creator Boost — no read-only row for it.
         return (new CommissionSettings)->display() + [
-            'Sponsor Premium price' => 'BDT '.number_format($sponsor / 100).' / month',
             'Enrolment bonus' => $bonus > 0 ? 'BDT '.number_format($bonus / 100, 2) : '0 (not payable)',
         ];
     }

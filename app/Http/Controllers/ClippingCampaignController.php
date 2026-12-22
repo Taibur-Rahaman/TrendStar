@@ -8,7 +8,9 @@ use App\Http\Requests\StoreClippingCampaignRequest;
 use App\Models\Campaign;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use Throwable;
 
 class ClippingCampaignController extends Controller
 {
@@ -44,7 +46,18 @@ class ClippingCampaignController extends Controller
 
     public function store(StoreClippingCampaignRequest $request): RedirectResponse
     {
-        $campaign = $this->service->createCampaign($request->user(), $request->clippingData());
+        // clippingData() stores the source video before the campaign row
+        // exists; clean it up if creation then fails (orphan sweep).
+        $data = $request->clippingData();
+        try {
+            $campaign = $this->service->createCampaign($request->user(), $data);
+        } catch (Throwable $e) {
+            if (! empty($data['video_path'])) {
+                Storage::disk('public')->delete($data['video_path']);
+            }
+
+            throw $e;
+        }
 
         return redirect()->route('clipping.campaigns.show', $campaign)
             ->with('status', 'Clipping campaign posted. Only creators with a verified handle can apply.');
@@ -53,6 +66,10 @@ class ClippingCampaignController extends Controller
     public function show(Campaign $campaign): View
     {
         abort_unless($campaign->isClipping(), 404);
+        // Same visibility rule as the regular campaign page
+        // (CampaignController::show): a paused/closed campaign is
+        // owner-only, not public.
+        abort_unless($campaign->isOpen() || $campaign->isOwnedBy(request()->user()), 404);
 
         $campaign->load('owner.brandProfile')->loadCount('applications');
 

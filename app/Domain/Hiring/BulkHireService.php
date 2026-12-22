@@ -33,7 +33,17 @@ final class BulkHireService
             throw new InvalidArgumentException('Bulk hire does not apply to clipping campaigns — hire applicants one by one.');
         }
 
-        $creatorUserIds = array_values(array_unique($creatorUserIds));
+        $creatorUserIds = array_values(array_unique(array_map('intval', $creatorUserIds)));
+
+        // Self-dealing guard (same rule as CampaignPolicy::apply — nobody
+        // applies to their own campaign): the campaign owner must not be
+        // in the hire list, or bulk hire creates a deal where the brand
+        // funds, drafts, approves and pays itself. Checked before the
+        // is_bulk_hire flag is set, so a rejected call leaves the
+        // campaign untouched.
+        if (in_array((int) $campaign->user_id, $creatorUserIds, true)) {
+            throw new InvalidArgumentException('You cannot hire yourself for your own campaign.');
+        }
         $minimum = (int) config('trendstar.bulk_hire.minimum_creators');
 
         if (count($creatorUserIds) < $minimum) {

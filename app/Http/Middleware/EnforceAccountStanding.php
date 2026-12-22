@@ -35,7 +35,12 @@ class EnforceAccountStanding
 
         if ($user->isLoginBlocked()) {
             Auth::guard('web')->logout();
-            $request->session()->invalidate();
+            // Shared session: do not sign out a concurrent admin session.
+            if (Auth::guard('admin')->check()) {
+                $request->session()->regenerate();
+            } else {
+                $request->session()->invalidate();
+            }
             $request->session()->regenerateToken();
 
             return redirect()->route('login')->withErrors([

@@ -25,10 +25,10 @@ Route::middleware('auth')->group(function () {
     Route::get('/my-code', MyCodeController::class)->name('referral.my-code');
     Route::get('/my-claims', MyClaimsController::class)->name('referral.my-claims');
     Route::get('/claims/new', [ClaimController::class, 'create'])->name('referral.claims.create');
-    Route::post('/claims', [ClaimController::class, 'store'])->name('referral.claims.store');
+    Route::post('/claims', [ClaimController::class, 'store'])->middleware('throttle:10,60,referral-claim')->name('referral.claims.store');
 
     Route::get('/where-did-you-hear', [SourceAttributionController::class, 'show'])->name('referral.source.form');
-    Route::post('/where-did-you-hear', [SourceAttributionController::class, 'store'])->name('referral.source.store');
+    Route::post('/where-did-you-hear', [SourceAttributionController::class, 'store'])->middleware('throttle:30,60,source-attribution')->name('referral.source.store');
 });
 
 // Admin console: separate guard, separate login.

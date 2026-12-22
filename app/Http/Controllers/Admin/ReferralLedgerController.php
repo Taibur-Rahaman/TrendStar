@@ -43,7 +43,7 @@ class ReferralLedgerController extends Controller
     /** Current partner arrangement for one brand, with its history (Lane G). */
     public function partner(BrandProfile $brand): View
     {
-        $brand->load(['user']);
+        $brand->load(['user', 'firstReferrer', 'positionHolder']);
 
         $history = ReferralPartnerHistory::query()
             ->where('brand_profile_id', $brand->id)
@@ -85,6 +85,6 @@ class ReferralLedgerController extends Controller
         ], $request->ip());
 
         return redirect()->route('admin.referral.partner.show', $brand)
-            ->with('status', 'Partner updated. Past amounts are unchanged.');
+            ->with('status', 'Position holder updated. Past amounts are unchanged.');
     }
 }

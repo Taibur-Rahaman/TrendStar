@@ -9,6 +9,7 @@ use App\Services\Admin\AdminAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ReferralPayoutController extends Controller
 {
@@ -28,7 +29,14 @@ class ReferralPayoutController extends Controller
             'period' => ['required', 'string', 'regex:/^\d{4}-\d{2}$/'],
         ]);
 
-        $ledger->aggregateMonthlyPayouts($data['period']);
+        $payouts = $ledger->aggregateMonthlyPayouts($data['period']);
+
+        AdminAudit::log($request->user('admin'), 'referral.payout_aggregate', ReferralPayout::class, null, [
+            'period' => $data['period'],
+            'payouts' => $payouts->count(),
+            'total_minor' => (int) $payouts->sum('total_minor'),
+            'payout_hold_days' => (int) config('referral.payout_hold_days', 7),
+        ], $request->ip());
 
         return redirect()->route('admin.referral.payouts.index')
             ->with('status', 'Monthly totals built for '.$data['period'].'.');
@@ -45,12 +53,17 @@ class ReferralPayoutController extends Controller
             'external_reference' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $ledger->markPayoutPaid(
-            $payout,
-            $data['payout_channel'],
-            $data['external_reference'] ?? null,
-            $request->user('admin'),
-        );
+        try {
+            $ledger->markPayoutPaid(
+                $payout,
+                $data['payout_channel'],
+                $data['external_reference'] ?? null,
+                $request->user('admin'),
+            );
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('admin.referral.payouts.index')
+                ->withErrors(['payout' => $e->getMessage()]);
+        }
 
         AdminAudit::log($request->user('admin'), 'referral.payout_mark_paid', ReferralPayout::class, $payout->id, [
             'payout_channel' => $data['payout_channel'],

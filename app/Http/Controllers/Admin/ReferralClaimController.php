@@ -9,6 +9,7 @@ use App\Services\Admin\AdminAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ReferralClaimController extends Controller
 {
@@ -24,7 +25,11 @@ class ReferralClaimController extends Controller
 
     public function verify(Request $request, ReferralClaim $claim, ClaimService $claims): RedirectResponse
     {
-        $claims->verify($claim, $request->user('admin'), $request->boolean('brand_owner_confirmed'));
+        try {
+            $claims->verify($claim, $request->user('admin'), $request->boolean('brand_owner_confirmed'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('admin.referral.claims.index')->withErrors(['claim' => $e->getMessage()]);
+        }
         AdminAudit::log($request->user('admin'), 'referral.claim_verify', ReferralClaim::class, $claim->id, [
             'status' => $claim->fresh()?->status,
             'brand_owner_confirmed' => $request->boolean('brand_owner_confirmed'),
@@ -36,7 +41,11 @@ class ReferralClaimController extends Controller
 
     public function reject(Request $request, ReferralClaim $claim, ClaimService $claims): RedirectResponse
     {
-        $claims->reject($claim, $request->user('admin'));
+        try {
+            $claims->reject($claim, $request->user('admin'));
+        } catch (InvalidArgumentException $e) {
+            return redirect()->route('admin.referral.claims.index')->withErrors(['claim' => $e->getMessage()]);
+        }
         AdminAudit::log($request->user('admin'), 'referral.claim_reject', ReferralClaim::class, $claim->id, [
             'status' => $claim->fresh()?->status,
         ], $request->ip());

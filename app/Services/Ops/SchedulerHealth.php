@@ -57,11 +57,92 @@ class SchedulerHealth
         'trendstar:expire-subscriptions' => 26,
     ];
 
+    /**
+     * Declared schedule per job, mirroring routes/console.php exactly
+     * (display only, for the admin scheduler-health page). Keys must
+     * match EXPECTED_JOBS; SchedulerInventoryTest keeps EXPECTED_JOBS
+     * in lockstep with the scheduled events themselves.
+     */
+    public const SCHEDULE_LABELS = [
+        'trendstar:bio-recheck' => 'Daily',
+        'trendstar:reveal-reviews' => 'Daily',
+        'trendstar:auto-approve-drafts' => 'Hourly',
+        'trendstar:snapshot-social-stats' => 'Daily 02:00 Asia/Dhaka',
+        'trendstar:token-expiry-reminders' => 'Daily 02:15 Asia/Dhaka',
+        'trendstar:refresh-clipping-views' => 'Daily 02:30 Asia/Dhaka',
+        'trendstar:clipping-hold-check' => 'Daily 02:45 Asia/Dhaka',
+        'trendstar:refresh-trend-scores' => 'Daily 02:30 Asia/Dhaka',
+        'trendstar:smart-match' => 'Daily 02:00 Asia/Dhaka',
+        'clipping:finalize-due' => 'Daily',
+        'payouts:release-due' => 'Hourly',
+        'trendstar:release-payouts' => 'Hourly',
+        'trendstar:health-check' => 'Daily 03:00 Asia/Dhaka',
+        'trendstar:expire-subscriptions' => 'Daily 01:45 Asia/Dhaka',
+    ];
+
     /** Error lines in the last 24h above this count as a spike. */
     public const LOG_ERROR_SPIKE_THRESHOLD = 5;
 
     /** Rows waiting in `jobs` above this count as a backed-up queue. */
     public const QUEUE_BACKLOG_THRESHOLD = 100;
+
+    /**
+     * E2: one display row per scheduled job for the read-only admin
+     * scheduler-health page. Status rule (same thresholds as check()):
+     *  - 'never':   no success and no failure heartbeat recorded;
+     *  - 'failed':  the most recent heartbeat is a failure (a failure
+     *               newer than the last success, or a failure with no
+     *               success at all);
+     *  - 'stale':   last success is at least EXPECTED_JOBS hours old
+     *               (daily 26h = 24h + 2h grace, hourly 2h = 1h + 1h
+     *               grace);
+     *  - 'healthy': otherwise.
+     * A failure older than the last success does not change the status;
+     * it is still shown in the last-failure column.
+     *
+     * @return list<array{job: string, schedule: string, expected_hours: int,
+     *   last_success_at: ?Carbon, last_failure_at: ?Carbon, last_error: ?string,
+     *   status: string, status_label: string}>
+     */
+    public function jobRows(): array
+    {
+        $now = now();
+        $heartbeats = SchedulerHeartbeat::all();
+        $rows = [];
+
+        foreach (self::EXPECTED_JOBS as $job => $hours) {
+            $success = $heartbeats[$job]['last_success_at'] ?? null;
+            $failure = $heartbeats[$job]['last_failure_at'] ?? null;
+
+            if ($success === null && $failure === null) {
+                $status = 'never';
+            } elseif ($failure !== null && ($success === null || $failure->greaterThan($success))) {
+                $status = 'failed';
+            } elseif ($success->diffInHours($now) >= $hours) {
+                $status = 'stale';
+            } else {
+                $status = 'healthy';
+            }
+
+            $rows[] = [
+                'job' => $job,
+                'schedule' => self::SCHEDULE_LABELS[$job] ?? 'Not recorded',
+                'expected_hours' => $hours,
+                'last_success_at' => $success,
+                'last_failure_at' => $failure,
+                'last_error' => $heartbeats[$job]['last_error'] ?? null,
+                'status' => $status,
+                'status_label' => [
+                    'healthy' => 'Healthy',
+                    'stale' => 'Stale',
+                    'failed' => 'Failed',
+                    'never' => 'Never recorded',
+                ][$status],
+            ];
+        }
+
+        return $rows;
+    }
 
     /**
      * @return array{

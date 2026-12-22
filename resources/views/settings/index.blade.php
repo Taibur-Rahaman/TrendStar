@@ -15,6 +15,14 @@
         </div>
     </section>
 
+    <section class="glass panel" id="security" style="margin-top:16px">
+        <h3>Security</h3>
+        <p class="mute sm" style="margin-top:6px">Change the password you use to sign in. Changing it signs out your other sessions.</p>
+        <div class="row gap8" style="margin-top:14px">
+            <a class="btn gh sm" href="{{ route('settings.password.edit') }}"><x-icon name="lock" :size="14" /> Change password</a>
+        </div>
+    </section>
+
     <section class="glass panel" id="language" style="margin-top:16px">
         <h3>Language</h3>
         <div class="note" style="margin-top:10px"><x-icon name="globe" :size="16" /> <span>TrendStar is in English for now. A Bangla option will be added here, in Settings, in a later update.</span></div>

@@ -10,9 +10,9 @@ use App\Models\CustomService;
 use App\Models\PortfolioItem;
 use App\Support\ProfileOptions;
 use App\Support\WebpImage;
+use App\Support\DeadlockRetry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 /**
@@ -53,7 +53,7 @@ class ProfileItemsController extends Controller
             return back()->withErrors(['items' => 'Add at least one deliverable with a platform.'], 'package')->withInput();
         }
 
-        DB::transaction(function () use ($profile, $data, $items) {
+        DeadlockRetry::transaction(function () use ($profile, $data, $items) {
             $package = $profile->creatorPackages()->create([
                 'title' => $data['title'],
                 'description' => $data['description'] ?? null,
@@ -151,7 +151,7 @@ class ProfileItemsController extends Controller
             'media_url' => ['required', 'url:https', 'max:500'],
             'platform' => ['required', Rule::in(array_keys(ProfileOptions::PLATFORMS))],
             'views' => ['nullable', 'integer', 'min:0', 'max:2000000000'],
-            'thumbnail' => array_merge(['nullable'], WebpImage::RULES),
+            'thumbnail' => array_merge(['nullable'], WebpImage::RULES, [WebpImage::decodableRule()]),
         ]);
 
         $item = new PortfolioItem([
@@ -166,7 +166,15 @@ class ProfileItemsController extends Controller
         if ($request->hasFile('thumbnail')) {
             $item->thumbnail_path = WebpImage::store($request->file('thumbnail'), 'creators/'.$profile->user_id.'/portfolio', 900);
         }
-        $item->save();
+        try {
+            $item->save();
+        } catch (\Throwable $e) {
+            // Orphan sweep: a failed create must not leave the stored
+            // thumbnail behind with no row pointing at it.
+            WebpImage::delete($item->thumbnail_path);
+
+            throw $e;
+        }
 
         return $this->back('portfolio', 'Reel added to your portfolio.');
     }
@@ -174,8 +182,11 @@ class ProfileItemsController extends Controller
     public function destroyPortfolio(Request $request, int $item): RedirectResponse
     {
         $row = $this->profile($request)->portfolioItems()->findOrFail($item);
-        WebpImage::delete($row->thumbnail_path);
+        // Orphan sweep: row first, file second — if the row delete fails
+        // the thumbnail must still exist for the surviving row.
+        $thumbnail = $row->thumbnail_path;
         $row->delete();
+        WebpImage::delete($thumbnail);
 
         return $this->back('portfolio', 'Reel removed.');
     }
@@ -198,7 +209,7 @@ class ProfileItemsController extends Controller
             return back()->withErrors(['to' => 'Set at most 60 days at a time.'], 'availability')->withInput();
         }
 
-        DB::transaction(function () use ($profile, $from, $to, $data) {
+        DeadlockRetry::transaction(function () use ($profile, $from, $to, $data) {
             for ($day = $from; $day->lte($to); $day = $day->addDay()) {
                 // whereDate: the date cast writes a time part on some drivers.
                 $row = CreatorAvailability::query()

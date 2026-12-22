@@ -20,6 +20,7 @@ class UgcLibraryTest extends TestCase
     public function test_creator_can_upload_a_video(): void
     {
         Storage::fake('local');
+        Storage::fake('public');
         $creator = $this->creator();
 
         $this->actingAs($creator)->post('/ugc', $this->listingPayload())
@@ -187,8 +188,7 @@ class UgcLibraryTest extends TestCase
             'niche' => 'food',
             'duration_seconds' => 30,
             'video' => UploadedFile::fake()->create('video.mp4', 100, 'video/mp4'),
-            // Fake image via create(), not image(): the static PHP has no GD.
-            'thumbnail' => UploadedFile::fake()->create('thumb.jpg', 10, 'image/jpeg'),
+            'thumbnail' => UploadedFile::fake()->image('thumb.jpg', 720, 1280),
             'price' => 1000,
             'exclusive_price' => 2500,
         ], $overrides);

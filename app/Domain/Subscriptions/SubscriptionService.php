@@ -35,34 +35,42 @@ final class SubscriptionService
      */
     public function subscribe(User $user, SubscriptionPlan $plan, array $meta = []): Subscription
     {
-        $this->assertPlanAvailableInMode($user, $plan);
+        // Lock the user row for the whole check -> charge -> create
+        // sequence (admin grant locks the same row), so simultaneous
+        // subscribes/grants cannot both pass the active check and
+        // charge/create twice. A failed charge still records its
+        // payment row: it is committed, then the exception is thrown.
+        // Single-attempt on purpose (no DeadlockRetry): the gateway
+        // charge runs inside, so a retry could charge twice.
+        $result = DB::transaction(function () use ($user, $plan, $meta) {
+            User::query()->whereKey($user->id)->lockForUpdate()->firstOrFail();
+            $user->refresh();
 
-        if ($user->hasActiveSubscription($plan)) {
-            throw new InvalidArgumentException("You already have an active {$plan->label()} subscription.");
-        }
+            $this->assertPlanAvailableInMode($user, $plan);
 
-        $billing = SubscriptionBilling::forPlan($plan);
+            if ($user->hasActiveSubscription($plan)) {
+                throw new InvalidArgumentException("You already have an active {$plan->label()} subscription.");
+            }
 
-        if ($plan->isPriceUndecided()) {
-            $meta['price_undecided'] = true;
-        }
+            $billing = SubscriptionBilling::forPlan($plan);
 
-        $meta = array_filter($meta, fn ($v) => $v !== null);
+            if ($plan->isPriceUndecided()) {
+                $meta['price_undecided'] = true;
+            }
 
-        // Charge before opening the transaction: a failed attempt must be
-        // recorded, not rolled back with the subscription that never was.
-        $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
+            $meta = array_filter($meta, fn ($v) => $v !== null);
 
-        if (! $receipt->succeeded) {
-            $this->recordPayment(null, $user->id, $billing, $receipt, array_merge($meta, [
-                'plan' => $plan->value,
-                'failure_reason' => $receipt->failureReason,
-            ]));
+            $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
 
-            throw new SubscriptionPaymentFailedException($receipt->failureReason);
-        }
+            if (! $receipt->succeeded) {
+                $this->recordPayment(null, $user->id, $billing, $receipt, array_merge($meta, [
+                    'plan' => $plan->value,
+                    'failure_reason' => $receipt->failureReason,
+                ]));
 
-        return DB::transaction(function () use ($user, $plan, $billing, $meta, $receipt) {
+                return new SubscriptionPaymentFailedException($receipt->failureReason);
+            }
+
             $subscription = Subscription::create([
                 'user_id' => $user->id,
                 'plan' => $plan,
@@ -77,6 +85,12 @@ final class SubscriptionService
 
             return $subscription;
         });
+
+        if ($result instanceof SubscriptionPaymentFailedException) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /** Cancel at period end: the subscription stays active until ends_at. */
@@ -95,23 +109,35 @@ final class SubscriptionService
      */
     public function renew(Subscription $subscription): Subscription
     {
-        $plan = $subscription->plan;
-        $this->assertPlanAvailableInMode($subscription->user, $plan);
-        $billing = SubscriptionBilling::forPlan($plan);
-        $meta = $subscription->meta ?? [];
+        // Lock user -> subscription and re-read ends_at inside, so two
+        // simultaneous renewals serialise: each charge extends the
+        // then-current end by a month (the sequential outcome) instead
+        // of both extending the same stale end. Failed-charge handling
+        // matches subscribe(): record commits, exception after.
+        // Single-attempt on purpose (no DeadlockRetry): the gateway
+        // charge runs inside, so a retry could charge twice.
+        $result = DB::transaction(function () use ($subscription) {
+            User::query()->whereKey($subscription->user_id)->lockForUpdate()->firstOrFail();
+            Subscription::query()->whereKey($subscription->id)->lockForUpdate()->firstOrFail();
+            $subscription->refresh();
+            $subscription->loadMissing('user');
 
-        $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
+            $plan = $subscription->plan;
+            $this->assertPlanAvailableInMode($subscription->user, $plan);
+            $billing = SubscriptionBilling::forPlan($plan);
+            $meta = $subscription->meta ?? [];
 
-        if (! $receipt->succeeded) {
-            $this->recordPayment($subscription, $subscription->user_id, $billing, $receipt, array_merge($meta, [
-                'plan' => $plan->value,
-                'failure_reason' => $receipt->failureReason,
-            ]));
+            $receipt = $this->gateway->charge($billing->amountMinor, $billing->currency, $meta);
 
-            throw new SubscriptionPaymentFailedException($receipt->failureReason);
-        }
+            if (! $receipt->succeeded) {
+                $this->recordPayment($subscription, $subscription->user_id, $billing, $receipt, array_merge($meta, [
+                    'plan' => $plan->value,
+                    'failure_reason' => $receipt->failureReason,
+                ]));
 
-        return DB::transaction(function () use ($subscription, $billing, $meta, $receipt) {
+                return new SubscriptionPaymentFailedException($receipt->failureReason);
+            }
+
             $endsAt = $subscription->ends_at && $subscription->ends_at->isFuture()
                 ? $subscription->ends_at->copy()->addMonth()
                 : now()->addMonth();
@@ -126,6 +152,12 @@ final class SubscriptionService
 
             return $subscription;
         });
+
+        if ($result instanceof SubscriptionPaymentFailedException) {
+            throw $result;
+        }
+
+        return $result;
     }
 
     /** @param  array<string, mixed>  $meta */

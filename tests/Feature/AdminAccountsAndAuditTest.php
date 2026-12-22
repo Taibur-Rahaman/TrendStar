@@ -56,7 +56,7 @@ class AdminAccountsAndAuditTest extends TestCase
 
         $this->actingAs($super, 'admin')->post(route('admin.admins.enable', $ops->id), ['reason' => 'Back on the team'])->assertRedirect();
         $this->assertNotSoftDeleted('admins', ['id' => $ops->id]);
-        $this->assertSame(['admin.disable', 'admin.enable'], AdminAuditLog::query()->orderBy('id')->pluck('action')->all());
+        $this->assertSame(['admin.disable', 'admin.login_failed', 'admin.enable'], AdminAuditLog::query()->orderBy('id')->pluck('action')->all());
     }
 
     public function test_super_admin_cannot_disable_self_or_the_last_super(): void
@@ -150,7 +150,7 @@ class AdminAccountsAndAuditTest extends TestCase
         }
     }
 
-    public function test_old_partner_form_is_no_longer_linked_but_its_route_still_works(): void
+    public function test_old_partner_assign_route_is_removed_and_history_page_is_read_only(): void
     {
         $admin = $this->super();
         $owner = User::factory()->create();
@@ -159,9 +159,12 @@ class AdminAccountsAndAuditTest extends TestCase
         $brand->save();
 
         $html = $this->actingAs($admin, 'admin')->get(route('admin.partners.index'))->assertOk()->getContent();
-        $this->assertStringNotContainsString('action="'.route('admin.partners.store').'"', $html);
         $this->assertStringContainsString(route('admin.referral.partner.show', $brand), $html);
-        $this->assertTrue(app('router')->has('admin.partners.store'));
+        $this->assertStringContainsString('Read-only history', $html);
+        // #61/#62 reconciliation: the history-only assign endpoint is gone;
+        // the per-brand reassign route is the single partner-change path.
+        $this->assertFalse(app('router')->has('admin.partners.store'));
+        $this->assertTrue(app('router')->has('admin.referral.partner.reassign'));
     }
 
     public function test_every_new_admin_page_is_linked_in_the_nav_and_loads(): void

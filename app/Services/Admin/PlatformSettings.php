@@ -22,10 +22,11 @@ use Throwable;
  * seeder are never changed. Every change writes an AdminAudit row with
  * the old and new value.
  *
- * Money rates (commission, cashback, hold, referral cap and the locked
- * WS-6 first/later/position rates, enrolment bonus, Sponsor Premium
- * price) are NOT here: they are shown read-only via
- * CommissionSettings::display().
+ * Locked money rates (commission, cashback, deal payout hold, referral
+ * cap and the locked WS-6 first/later/position rates, enrolment bonus)
+ * are NOT here: they are shown read-only via
+ * CommissionSettings::display(). The referral payout hold and the
+ * Sponsor Premium price ARE editable here (admin-gap closure).
  */
 final class PlatformSettings
 {
@@ -56,11 +57,13 @@ final class PlatformSettings
             // ---------------------------------------------------- reviews / partners
             'review_reveal_days' => ['reviews', 'Review reveal (days)', 'int', 'trendstar.review_reveal_days', $int(1, 90), 'Days before a one-sided review is shown. 1 to 90.'],
             'referral_claim_threshold' => ['reviews', 'Claim score threshold', 'int', 'referral.claim_score_threshold', $int(0, 100), 'Claims scoring at or above this pass the automatic check. 0 to 100.'],
+            'referral_payout_hold_days' => ['reviews', 'Referral payout hold (days)', 'int', 'referral.payout_hold_days', $int(0, 365), 'Days a finalised row waits before monthly totals can include it. Rows still inside the hold are skipped and picked up by a later run. 0 to 365.'],
             'guarantee_enabled' => ['reviews', 'First-deal guarantee', 'bool', 'trendstar.guarantee.enabled', ['boolean'], 'Turns the first-deal guarantee on dispute refunds on or off.'],
 
             // ---------------------------------------------------- subscriptions
             'brand_pro_price_minor' => ['subscriptions', 'Brand Pro price (poisha)', 'int', 'trendstar.subscriptions.brand_pro.price_minor', $int(0, 100000000), 'Monthly price in minor units: 149900 = BDT 1,499. 0 or more.'],
             'creator_boost_price_minor' => ['subscriptions', 'Creator Boost price (poisha)', 'int', 'trendstar.subscriptions.creator_boost.price_minor', $int(0, 100000000), 'Monthly price in minor units: 29900 = BDT 299. 0 or more.'],
+            'sponsor_premium_price_minor' => ['subscriptions', 'Sponsor Premium price (poisha)', 'int', 'trendstar.subscriptions.sponsor_premium.price_minor', $int(0, 100000000), 'Monthly price in minor units: 99900 = BDT 999. 0 or more.'],
 
             // ---------------------------------------------------- deal mechanics
             'triple_pay_affiliate_bps' => ['deals', 'Triple Pay default affiliate rate (bps)', 'int', 'trendstar.triple_pay.default_affiliate_commission_bps', $int(0, 10000), 'Default per-sale share in basis points. 0 to 10,000.'],
@@ -85,6 +88,7 @@ final class PlatformSettings
             'weight_pair_history' => ['trendscore', 'Weight: pair history', 'int', 'trendstar.trend_score.weights.pair_history', $int(0, 100), 'Percent, 0 to 100.'],
             'views_benchmark' => ['trendscore', 'Views-per-taka benchmark', 'int', 'trendstar.trend_score.views_per_taka_benchmark', $int(1, 100000), 'Views per BDT 1 that earn full marks. 1 or more.'],
             'fake_view_cap' => ['trendscore', 'Fake-view score cap', 'int', 'trendstar.trend_score.fake_view_score_cap', $int(0, 100), 'A fake-view flag caps the score at this. 0 to 100.'],
+            'minimum_deals_for_public_score' => ['trendscore', 'Minimum deals for public TrendScore', 'int', 'trendstar.trend_score.minimum_deals_for_public_score', $int(0, 1000), 'Fewer completed deals than this and the score stays provisional. 0 to 1,000.'],
 
             // ---------------------------------------------------- bio code / social
             'bio_code_validity_minutes' => ['verification', 'Bio code valid for (minutes)', 'int', 'trendstar.bio_code.validity_minutes', $int(1, 1440), '1 to 1,440 (one day).'],
@@ -156,10 +160,9 @@ final class PlatformSettings
     public static function applyOverrides(): void
     {
         try {
-            if (! Schema::hasTable('admin_settings')) {
-                return;
-            }
-
+            // No table-exists check first: this runs at boot on every
+            // request, and a missing table throws into the catch below
+            // with the same result (config defaults stand).
             $stored = DB::table('admin_settings')->where('key', 'like', 'platform.%')->pluck('value', 'key');
             $defs = self::definitions();
 

@@ -174,4 +174,83 @@ final class MetaGraphSocialApiClient implements SocialApiClient
 
         return is_numeric($value) ? (int) $value : null;
     }
+
+    /**
+     * Post → attached video ID (G6): a `facebook.com/<page>/posts/<id>`
+     * link names a post, not a video, so the video ID must come from
+     * the post node itself.
+     *
+     * GET /{page-id}_{post-id}?fields=attachments{media_type,target{id}}
+     * with the creator's Page token. The first attachment whose
+     * media_type is a video and whose target ID is numeric wins —
+     * there is deliberately no `object_id` fallback, because that
+     * ID names whatever is attached (a photo post's object_id is a
+     * photo, not a video). Any
+     * doubt — malformed Graph post ID, no token, API error, no video
+     * attachment — returns null, never a guess. Error 190 marks the
+     * token invalid exactly as fetchVideoViews() does.
+     *
+     * Honest limitation: this shape is implemented from the
+     * documented post/attachment fields and verified only against
+     * faked HTTP; it has NOT been confirmed against live Graph (no
+     * Meta app / Page token exists yet — PLAN.md G1/G11). Until that
+     * confirmation, treat a null here as "unresolved", which is how
+     * every caller already treats it.
+     */
+    public function resolvePostVideoId(?SocialAccount $account, string $graphPostId): ?string
+    {
+        if (! preg_match('/^\d+_\d+$/', $graphPostId)) {
+            return null;
+        }
+
+        $token = $account?->access_token;
+
+        if (! is_string($token) || $token === '') {
+            return null;
+        }
+
+        $response = Http::timeout(15)->get(
+            'https://graph.facebook.com/'.self::API_VERSION.'/'.rawurlencode($graphPostId),
+            [
+                'fields' => 'attachments{media_type,target{id}}',
+                'access_token' => $token,
+            ],
+        );
+
+        if (! $response->successful()) {
+            if ((int) $response->json('error.code') === 190) {
+                $account->markTokenInvalid(190);
+            }
+
+            return null;
+        }
+
+        $data = $response->json();
+
+        if (! is_array($data)) {
+            return null;
+        }
+
+        $attachments = $data['attachments']['data'] ?? null;
+
+        if (is_array($attachments)) {
+            foreach ($attachments as $attachment) {
+                if (! is_array($attachment)) {
+                    continue;
+                }
+
+                $mediaType = $attachment['media_type'] ?? null;
+                $targetId = $attachment['target']['id'] ?? null;
+
+                if (is_string($mediaType)
+                    && in_array($mediaType, ['video_inline', 'video'], true)
+                    && (is_string($targetId) || is_int($targetId))
+                    && preg_match('/^\d+$/', (string) $targetId)) {
+                    return (string) $targetId;
+                }
+            }
+        }
+
+        return null;
+    }
 }

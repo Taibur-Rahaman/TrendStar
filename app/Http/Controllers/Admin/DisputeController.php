@@ -48,7 +48,12 @@ class DisputeController extends Controller
         ]);
 
         // Moving to investigating is a status step, not a resolution.
+        // A resolved/closed dispute must stay decided: moving it back to
+        // investigating would resurrect it for a second resolution.
         if ($data['outcome'] === 'investigating') {
+            if (! in_array($dispute->status, ['open', 'investigating'], true)) {
+                return back()->withErrors(['outcome' => 'This dispute is already decided.']);
+            }
             $dispute->forceFill(['status' => 'investigating'])->save();
             AdminAudit::log($admin, 'dispute.investigating', Dispute::class, $dispute->id, null, $request->ip());
 

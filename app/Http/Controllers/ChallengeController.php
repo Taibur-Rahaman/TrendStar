@@ -6,9 +6,11 @@ use App\Domain\LaneI\ChallengeService;
 use App\Http\Requests\StoreChallengePoolRequest;
 use App\Models\ChallengeEntry;
 use App\Models\ChallengePool;
+use App\Services\Admin\AdminAudit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use InvalidArgumentException;
 
 class ChallengeController extends Controller
 {
@@ -38,6 +40,11 @@ class ChallengeController extends Controller
 
     public function submitEntry(Request $request, ChallengePool $challenge): RedirectResponse
     {
+        // The pool's brand cannot enter its own challenge (self-dealing:
+        // it could report its own views and win its own prize pool back).
+        // ChallengeService::submitEntry() enforces the same rule.
+        abort_unless((int) $challenge->brand_user_id !== (int) $request->user()->id, 403, 'You cannot enter your own challenge.');
+
         $data = $request->validate([
             'video_url' => ['required', 'url', 'max:500'],
         ]);
@@ -65,7 +72,11 @@ class ChallengeController extends Controller
             'views' => ['required', 'integer', 'min:0'],
         ]);
 
-        $this->challenges->recordViews($entry, $data['views']);
+        try {
+            $this->challenges->recordViews($entry, $data['views']);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['views' => $e->getMessage()]);
+        }
 
         return back()->with('status', 'View report recorded. Views outside the 30-day window do not count.');
     }
@@ -75,7 +86,18 @@ class ChallengeController extends Controller
     {
         abort_unless(auth('admin')->check(), 403, 'Only an admin can judge a challenge.');
 
+        $statusBefore = $challenge->status;
         $this->challenges->judge($challenge);
+
+        // E5: judging moves escrowed money into payout deals, so it is
+        // audit-logged like every other admin money action. Logged only
+        // after a successful judge — a refused (non-admin) or failed
+        // (already judged) attempt writes nothing.
+        AdminAudit::log(auth('admin')->user(), 'challenge.judge', ChallengePool::class, $challenge->id, [
+            'status' => [$statusBefore, $challenge->fresh()->status],
+            'entries' => $challenge->entries()->count(),
+            'prizes' => $challenge->prizes()->count(),
+        ], $request->ip());
 
         return back()->with('status', 'Challenge judged. Prizes and participation are in the 7-day hold.');
     }

@@ -4,6 +4,7 @@ namespace App\Domain\LaneI;
 
 use App\Models\GiftShipment;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use InvalidArgumentException;
 
 /**
@@ -24,45 +25,62 @@ final class GiftingService
             throw new InvalidArgumentException('A brand cannot seed a product to itself.');
         }
 
-        $shipment = new GiftShipment;
-        $shipment->forceFill([
-            'brand_user_id' => $brand->id,
-            'creator_user_id' => $creator->id,
-            'product_name' => $productName,
-            'product_value_minor' => $productValueMinor,
-            'currency' => config('trendstar.default_currency', 'BDT'),
-            'status' => 'pending',
-        ])->save();
+        // Shipment + score recompute in one transaction: the score
+        // recompute locks the creator row, so a seed racing a
+        // transition cannot leave a stale score behind.
+        return DeadlockRetry::transaction(function () use ($brand, $creator, $productName, $productValueMinor) {
+            $shipment = new GiftShipment;
+            $shipment->forceFill([
+                'brand_user_id' => $brand->id,
+                'creator_user_id' => $creator->id,
+                'product_name' => $productName,
+                'product_value_minor' => $productValueMinor,
+                'currency' => config('trendstar.default_currency', 'BDT'),
+                'status' => 'pending',
+            ])->save();
 
-        $this->scores->recomputeFor($creator->id);
+            $this->scores->recomputeFor($creator->id);
 
-        return $shipment->fresh();
+            return $shipment->fresh();
+        });
     }
 
     public function transition(GiftShipment $shipment, string $to, ?string $postUrl = null): GiftShipment
     {
-        if (! $shipment->canTransitionTo($to)) {
-            throw new InvalidArgumentException("Cannot move a {$shipment->status} shipment to {$to}.");
-        }
-        if ($to === 'posted' && empty($postUrl)) {
-            throw new InvalidArgumentException('A posted shipment needs its post URL.');
-        }
+        return DeadlockRetry::transaction(function () use ($shipment, $to, $postUrl) {
+            // Lock the shipment and re-read its status: simultaneous
+            // transitions serialise, and the loser is judged against
+            // the winner's status instead of overwriting it (e.g. a
+            // stale pending -> shipped replaying over shipped, or a
+            // lost/posted race flipping a terminal state). The score
+            // recompute runs inside the same transaction (it locks
+            // the creator row next: shipment -> creator user).
+            GiftShipment::query()->whereKey($shipment->id)->lockForUpdate()->firstOrFail();
+            $shipment->refresh();
 
-        $updates = ['status' => $to];
-        if ($to === 'shipped') {
-            $updates['shipped_at'] = now();
-        }
-        if ($to === 'received') {
-            $updates['received_at'] = now();
-        }
-        if ($to === 'posted') {
-            $updates['posted_at'] = now();
-            $updates['post_url'] = $postUrl;
-        }
+            if (! $shipment->canTransitionTo($to)) {
+                throw new InvalidArgumentException("Cannot move a {$shipment->status} shipment to {$to}.");
+            }
+            if ($to === 'posted' && empty($postUrl)) {
+                throw new InvalidArgumentException('A posted shipment needs its post URL.');
+            }
 
-        $shipment->forceFill($updates)->save();
-        $this->scores->recomputeFor($shipment->creator_user_id);
+            $updates = ['status' => $to];
+            if ($to === 'shipped') {
+                $updates['shipped_at'] = now();
+            }
+            if ($to === 'received') {
+                $updates['received_at'] = now();
+            }
+            if ($to === 'posted') {
+                $updates['posted_at'] = now();
+                $updates['post_url'] = $postUrl;
+            }
 
-        return $shipment->fresh();
+            $shipment->forceFill($updates)->save();
+            $this->scores->recomputeFor($shipment->creator_user_id);
+
+            return $shipment->fresh();
+        });
     }
 }

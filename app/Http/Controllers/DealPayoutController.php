@@ -63,6 +63,21 @@ class DealPayoutController extends Controller
             return back()->withErrors(['account_ref' => 'This payout number is already used by the other party on this deal.']);
         }
 
+        // Double-submit guard: the same method again returns the existing
+        // row (the DB unique would otherwise 500, after the default-clear
+        // below had already run and left the user with no default).
+        $existing = $user->payoutMethods()
+            ->where('type', $data['type'])->where('account_ref_hash', $hash)->first();
+        if ($existing !== null) {
+            if ($request->boolean('is_default') && ! $existing->is_default) {
+                $user->payoutMethods()->update(['is_default' => false]);
+                $existing->forceFill(['is_default' => true])->save();
+            }
+            $deal->payouts()->where('user_id', $user->id)->whereNull('payout_method_id')->update(['payout_method_id' => $existing->id]);
+
+            return redirect()->route('deals.payout', $deal)->with('status', 'Payout method saved.');
+        }
+
         if ($request->boolean('is_default')) {
             $user->payoutMethods()->update(['is_default' => false]);
         }

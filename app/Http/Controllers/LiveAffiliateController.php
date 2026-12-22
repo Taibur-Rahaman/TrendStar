@@ -8,6 +8,7 @@ use App\Models\LiveSession;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 
 class LiveAffiliateController extends Controller
 {
@@ -27,7 +28,11 @@ class LiveAffiliateController extends Controller
             'order_reference' => ['required', 'string', 'max:255'],
         ]);
 
-        $this->affiliate->recordSale($liveSession, $data['sale_amount'] * 100, $data['order_reference']);
+        try {
+            $this->affiliate->recordSale($liveSession, $data['sale_amount'] * 100, $data['order_reference']);
+        } catch (InvalidArgumentException $e) {
+            return back()->withErrors(['order_reference' => $e->getMessage()])->withInput();
+        }
 
         return back()->with('status', 'Affiliate sale recorded. The creator net is held for 7 days.');
     }

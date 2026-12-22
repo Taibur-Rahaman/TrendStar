@@ -7,6 +7,7 @@ use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\LiveSession;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -50,7 +51,7 @@ final class LiveSessionService
 
         $session = null;
 
-        \DB::transaction(function () use ($brand, $creator, $data, $flatFee, $rate, &$session) {
+        DeadlockRetry::transaction(function () use ($brand, $creator, $data, $flatFee, $rate, &$session) {
             // The flat fee is split at schedule time so the deal carries its
             // final numbers from the start; the hold starts on approval.
             $split = LaneIPayoutSplit::calculator()->split($flatFee, 1);
@@ -109,30 +110,43 @@ final class LiveSessionService
      */
     public function markEscrowed(LiveSession $session): LiveSession
     {
-        if ($session->status !== 'scheduled') {
-            throw new InvalidArgumentException('Only a scheduled session can be marked escrowed.');
-        }
+        return DeadlockRetry::transaction(function () use ($session) {
+            // Lock session -> deal and re-read: a double-submit (or a
+            // race with cancel) serialises instead of both applying.
+            LiveSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $session->refresh();
 
-        \DB::transaction(function () use ($session) {
+            if ($session->status !== 'scheduled') {
+                throw new InvalidArgumentException('Only a scheduled session can be marked escrowed.');
+            }
+
+            $deal = Deal::query()->whereKey($session->deal_id)->lockForUpdate()->firstOrFail();
+            $session->setRelation('deal', $deal);
+
             $session->forceFill(['status' => 'escrowed'])->save();
-            $session->deal->forceFill([
+            $deal->forceFill([
                 'status' => 'escrowed',
                 'funded_at' => now(),
             ])->save();
-        });
 
-        return $session->fresh();
+            return $session->fresh();
+        });
     }
 
     public function start(LiveSession $session): LiveSession
     {
-        if ($session->status !== 'escrowed') {
-            throw new InvalidArgumentException('Only an escrowed session can go live.');
-        }
+        return DeadlockRetry::transaction(function () use ($session) {
+            LiveSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $session->refresh();
 
-        $session->forceFill(['status' => 'live', 'started_at' => now()])->save();
+            if ($session->status !== 'escrowed') {
+                throw new InvalidArgumentException('Only an escrowed session can go live.');
+            }
 
-        return $session->fresh();
+            $session->forceFill(['status' => 'live', 'started_at' => now()])->save();
+
+            return $session->fresh();
+        });
     }
 
     /**
@@ -142,14 +156,27 @@ final class LiveSessionService
      */
     public function completeWithReport(LiveSession $session, int $views, int $comments, int $sales, ?string $notes = null): LiveSession
     {
-        if ($session->status !== 'live') {
-            throw new InvalidArgumentException('Only a live session can complete with a report.');
-        }
         if ($views < 0 || $comments < 0 || $sales < 0) {
             throw new InvalidArgumentException('Report numbers cannot be negative.');
         }
 
-        \DB::transaction(function () use ($session, $views, $comments, $sales, $notes) {
+        return DeadlockRetry::transaction(function () use ($session, $views, $comments, $sales, $notes) {
+            // Lock session -> deal -> creator user and re-read: a
+            // double-complete serialises (the loser refuses instead
+            // of overwriting the report and re-approving the deal),
+            // and the creator lock serialises the monthly deal-number
+            // count behind the cashback split, as in finaliseApproval.
+            LiveSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $session->refresh();
+
+            if ($session->status !== 'live') {
+                throw new InvalidArgumentException('Only a live session can complete with a report.');
+            }
+
+            $deal = Deal::query()->whereKey($session->deal_id)->lockForUpdate()->firstOrFail();
+            $session->setRelation('deal', $deal);
+            User::query()->whereKey($session->creator_user_id)->lockForUpdate()->firstOrFail();
+
             $now = now();
             $session->forceFill([
                 'status' => 'completed',
@@ -162,7 +189,7 @@ final class LiveSessionService
 
             // Approval: split by this creator's deal number this month, then hold 7 days.
             $split = LaneIPayoutSplit::split($session->flat_fee_minor, $session->creator_user_id, $now);
-            $session->deal->forceFill([
+            $deal->forceFill([
                 'status' => 'in_hold',
                 'commission_minor' => $split->commissionMinor,
                 'cashback_minor' => $split->cashbackMinor,
@@ -170,23 +197,32 @@ final class LiveSessionService
                 'approved_at' => $now,
                 'payout_release_at' => DealTimeline::payoutReleaseAt($now),
             ])->save();
-        });
 
-        return $session->fresh();
+            return $session->fresh();
+        });
     }
 
     public function cancel(LiveSession $session): LiveSession
     {
-        if (in_array($session->status, ['completed', 'cancelled'], true)) {
-            throw new InvalidArgumentException('A completed or cancelled session cannot be cancelled.');
-        }
+        return DeadlockRetry::transaction(function () use ($session) {
+            // Lock session -> deal and re-read: a cancel racing
+            // completion serialises — whichever commits first wins,
+            // the other refuses on the locked status.
+            LiveSession::query()->whereKey($session->id)->lockForUpdate()->firstOrFail();
+            $session->refresh();
 
-        \DB::transaction(function () use ($session) {
+            if (in_array($session->status, ['completed', 'cancelled'], true)) {
+                throw new InvalidArgumentException('A completed or cancelled session cannot be cancelled.');
+            }
+
+            $deal = Deal::query()->whereKey($session->deal_id)->lockForUpdate()->firstOrFail();
+            $session->setRelation('deal', $deal);
+
             $session->forceFill(['status' => 'cancelled', 'cancelled_at' => now()])->save();
-            $session->deal->forceFill(['status' => 'cancelled'])->save();
-        });
+            $deal->forceFill(['status' => 'cancelled'])->save();
 
-        return $session->fresh();
+            return $session->fresh();
+        });
     }
 
     /** Unique deal reference, e.g. TS-20418. Brief 1 has no generator; retry on collision. */

@@ -41,6 +41,11 @@ return [
         'client_id' => env('META_APP_ID'),
         'client_secret' => env('META_APP_SECRET'),
         'redirect' => env('META_REDIRECT_URI'),
+        // Instagram Business Discovery (PLAN.md §5.3a): TrendStar's OWN
+        // connected IG Professional account ID + its access token.
+        // Placeholders only — dormant (not_configured) until both set.
+        'instagram_business_account_id' => env('META_IG_BUSINESS_ACCOUNT_ID'),
+        'instagram_access_token' => env('META_IG_ACCESS_TOKEN'),
     ],
 
     'youtube' => [

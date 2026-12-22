@@ -6,6 +6,8 @@ use App\Domain\Clipping\ClippingDealService;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Models\CampaignApplication;
 use App\Models\Deal;
+use App\Models\User;
+use App\Support\DeadlockRetry;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -18,7 +20,20 @@ final class HireService
      */
     public function hire(CampaignApplication $application, array $addons = [], string $milestoneMode = 'full_upfront'): Deal
     {
+        // Concurrency: lock the application (then campaign) and re-read
+        // status inside the transaction, so two simultaneous hires of the
+        // same application cannot both create a deal. Lock order is
+        // application -> campaign -> brand user everywhere.
+        return DeadlockRetry::transaction(fn () => $this->hireLocked($application, $addons, $milestoneMode));
+    }
+
+    private function hireLocked(CampaignApplication $application, array $addons, string $milestoneMode): Deal
+    {
+        CampaignApplication::query()->whereKey($application->id)->lockForUpdate()->firstOrFail();
+        $application->refresh();
         $campaign = $application->campaign;
+        \App\Models\Campaign::query()->whereKey($campaign->id)->lockForUpdate()->firstOrFail();
+        $campaign->refresh();
         if (! $campaign->isOpen() && $application->status !== 'shortlisted') {
             // Hiring closes the campaign; a closed campaign cannot hire.
             if ($campaign->status !== 'open') {
@@ -47,6 +62,10 @@ final class HireService
         $baseMinor = (int) $application->quoted_rate_minor;
         $addonsMinor = AddonCatalog::totalFor($addons, $baseMinor);
         $totalMinor = $baseMinor + $addonsMinor;
+
+        // Serialise hires by this brand so the first-deal guarantee
+        // exists-check below cannot race a concurrent hire of the pair.
+        User::query()->whereKey($campaign->user_id)->lockForUpdate()->firstOrFail();
 
         // Guarantee: ONLY the first deal of this brand<->creator pair (merge-locked reading).
         $guarantee = ! Deal::query()

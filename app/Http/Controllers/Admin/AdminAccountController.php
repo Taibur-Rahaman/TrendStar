@@ -5,16 +5,13 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Admin;
 use App\Services\Admin\AdminAudit;
-use Illuminate\Auth\SessionGuard;
+use App\Support\SessionInvalidation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
-use Throwable;
 
 /**
  * Brief 8a #74, #75, #77: create, disable / re-enable admins, change and
@@ -35,6 +32,10 @@ class AdminAccountController extends Controller
     public function store(Request $request): RedirectResponse
     {
         Gate::forUser($request->user('admin'))->authorize('manage-admins');
+
+        // Normalize before the unique check so a case variant of an
+        // existing admin email cannot create a second account.
+        $request->merge(['email' => mb_strtolower(trim((string) $request->input('email')))]);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120'],
@@ -104,38 +105,11 @@ class AdminAccountController extends Controller
         // L5: a reset must end the target's other sessions (e.g. after a
         // suspected compromise) — clearing remember_token alone leaves them
         // valid until they expire.
-        $this->invalidateAdminSessions($target);
+        SessionInvalidation::forgetGuardSessions('admin', (int) $target->id);
 
         AdminAudit::log($request->user('admin'), 'admin.password_reset', Admin::class, $target->id, null, $request->ip());
 
         return back()->with('status', "Password reset for {$target->email}.");
-    }
-
-    /**
-     * Delete every database session that holds the target admin's login.
-     * The sessions table stores the serialized session; the admin guard's
-     * login key is `login_admin_<sha1(SessionGuard::class)>`. Best-effort:
-     * if the table is missing (or the driver is not database) the password
-     * reset itself has already succeeded.
-     */
-    private function invalidateAdminSessions(Admin $target): void
-    {
-        try {
-            if (! Schema::hasTable('sessions')) {
-                return;
-            }
-
-            $loginKey = 'login_admin_'.sha1(SessionGuard::class);
-
-            foreach (DB::table('sessions')->select('id', 'payload')->get() as $row) {
-                $data = @unserialize((string) $row->payload);
-                if (is_array($data) && isset($data[$loginKey]) && (int) $data[$loginKey] === (int) $target->id) {
-                    DB::table('sessions')->where('id', $row->id)->delete();
-                }
-            }
-        } catch (Throwable) {
-            // Session invalidation must never break the password reset.
-        }
     }
 
     /** Any admin changes their own password (#77 change). */
@@ -151,7 +125,11 @@ class AdminAccountController extends Controller
             return back()->withErrors(['current_password' => 'Your current password is not right.']);
         }
 
-        $me->forceFill(['password' => $data['password']])->save();
+        $me->forceFill(['password' => $data['password'], 'remember_token' => null])->save();
+
+        // Same rule as a reset by a super admin: end the account's
+        // other sessions, keeping only the current one.
+        SessionInvalidation::forgetGuardSessions('admin', (int) $me->id, $request->session()->getId());
 
         AdminAudit::log($me, 'admin.password_change', Admin::class, $me->id, null, $request->ip());
 

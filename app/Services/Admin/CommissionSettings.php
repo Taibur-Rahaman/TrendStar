@@ -5,7 +5,7 @@ namespace App\Services\Admin;
 use App\Domain\Money\CommissionCalculator;
 use App\Models\Admin;
 use App\Models\AdminSetting;
-use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Throwable;
 
@@ -176,18 +176,28 @@ class CommissionSettings
     public static function applyOverrides(): void
     {
         try {
-            if (! Schema::hasTable('admin_settings')) {
-                return;
-            }
+            // One query for every stored override (this runs at boot on
+            // every request; the old per-key reads plus the table check
+            // cost nine queries before any page work). A missing table
+            // or unreachable database throws and is caught below, so the
+            // config file values simply stand, exactly as before.
+            $storedKeys = array_map(fn ($key) => self::storedKey($key), self::EDITABLE_MONEY_KEYS);
+            $stored = DB::table('admin_settings')->whereIn('key', $storedKeys)->pluck('value', 'key');
 
             foreach (self::EDITABLE_MONEY_KEYS as $key) {
-                $stored = AdminSetting::get(self::storedKey($key));
+                $json = $stored[self::storedKey($key)] ?? null;
 
-                if ($stored === null) {
+                if ($json === null) {
                     continue;
                 }
 
-                config(self::toConfigValues($key, $stored));
+                $value = json_decode((string) $json, true);
+
+                if ($value === null) {
+                    continue;
+                }
+
+                config(self::toConfigValues($key, $value));
             }
         } catch (Throwable) {
             // Database unreachable: config file values stand.

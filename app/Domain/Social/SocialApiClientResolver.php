@@ -14,8 +14,16 @@ use App\Enums\SocialPlatform;
  *
  *  - sandbox on → the deterministic SandboxSocialApiClient for every
  *    platform (tests + local dev; never production);
- *  - facebook / instagram → MetaGraphSocialApiClient, only once a Meta
- *    app exists (META_APP_ID + META_APP_SECRET); null otherwise;
+ *  - facebook → MetaGraphSocialApiClient, only once a Meta app exists
+ *    (META_APP_ID + META_APP_SECRET); null otherwise;
+ *  - instagram → InstagramSocialApiClient, always available in live
+ *    mode (PLAN.md §5.3): creator-connected insights (§5.3b) need no
+ *    project-level config — the creator's Page token comes from their
+ *    connected SocialAccount, exactly like TikTok — and the composite
+ *    falls back to Business Discovery (§5.3a) once TrendStar's own IG
+ *    account is configured, then to the pre-§5.3 MetaGraph fallback
+ *    when only a Meta app exists. With none of those it no-ops to
+ *    not_configured / null and makes no HTTP request;
  *  - youtube → YoutubeApiClient, only once YOUTUBE_API_KEY is set;
  *    null otherwise;
  *  - tiktok → TikTokDisplayApiClient, always available in live mode:
@@ -44,9 +52,10 @@ final class SocialApiClientResolver
         }
 
         return match ($platform) {
-            SocialPlatform::Facebook, SocialPlatform::Instagram => (config('services.meta.client_id') && config('services.meta.client_secret'))
+            SocialPlatform::Facebook => (config('services.meta.client_id') && config('services.meta.client_secret'))
                 ? new MetaGraphSocialApiClient
                 : null,
+            SocialPlatform::Instagram => new InstagramSocialApiClient,
             SocialPlatform::Youtube => config('services.youtube.api_key')
                 ? new YoutubeApiClient
                 : null,

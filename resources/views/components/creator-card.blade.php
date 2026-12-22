@@ -6,7 +6,7 @@
 <article class="ccard">
     <div class="th tone-{{ $creator->category }}" style="aspect-ratio:{{ $ratio }}">
         @if ($creator->photo_path)
-            <img src="{{ \Illuminate\Support\Facades\Storage::url($creator->photo_path) }}" alt="{{ $creator->display_name }} portfolio" loading="lazy">
+            <img src="{{ \App\Support\WebpImage::url($creator->photo_path) }}" alt="{{ $creator->display_name }} portfolio" loading="lazy">
         @endif
         <div class="shade"></div>
         <div class="tl">

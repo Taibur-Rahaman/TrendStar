@@ -5,6 +5,7 @@ namespace App\Domain\Deals;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 
@@ -34,20 +35,36 @@ final class PayoutRelease
         $heldIds = User::heldIds();
 
         foreach ($due as $deal) {
-            if (in_array((int) $deal->creator_user_id, $heldIds, true) || self::isBlocked($deal)) {
-                continue;
+            // Lock + re-read per deal so a concurrent release run or
+            // payout confirm cannot transition/record the deal twice.
+            $didRelease = DeadlockRetry::transaction(function () use ($deal, $heldIds, $now) {
+                Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+                $deal->refresh();
+                $deal->loadMissing('clippingDeal');
+
+                if ($deal->status !== 'in_hold'
+                    || $deal->payout_release_at === null
+                    || $deal->payout_release_at->greaterThan($now)
+                    || in_array((int) $deal->creator_user_id, $heldIds, true)
+                    || self::isBlocked($deal)) {
+                    return false;
+                }
+
+                $deal->forceFill([
+                    'status' => 'paid_out',
+                    'paid_out_at' => $now,
+                ])->save();
+
+                // MERGE (Lane G INTEGRATION §7): terminal state — record the
+                // completed deal on the referral ledger (idempotent).
+                app(ReferralLedgerService::class)->recordCompletedDeal($deal);
+
+                return true;
+            });
+
+            if ($didRelease) {
+                $released->push($deal);
             }
-
-            $deal->forceFill([
-                'status' => 'paid_out',
-                'paid_out_at' => $now,
-            ])->save();
-
-            // MERGE (Lane G INTEGRATION §7): terminal state — record the
-            // completed deal on the referral ledger (idempotent).
-            app(ReferralLedgerService::class)->recordCompletedDeal($deal);
-
-            $released->push($deal);
         }
 
         return $released;

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin;
+use App\Http\Controllers\Auth\ChangePasswordController;
 use App\Http\Controllers\Auth\ForgotPasswordController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\RegisterController;
@@ -62,7 +63,7 @@ Route::get('/clipping/campaigns/{campaign}', [ClippingCampaignController::class,
 // Marketplace accounts (email or phone + password)
 Route::middleware('guest')->group(function () {
     Route::get('/register', [RegisterController::class, 'create'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:10,1');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:10,1,guest-register');
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store']);
 
@@ -71,9 +72,9 @@ Route::middleware('guest')->group(function () {
     // no new migration). Email-only: phone-only accounts have no
     // address to send the link to.
     Route::get('/forgot-password', [ForgotPasswordController::class, 'create'])->name('password.request');
-    Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->middleware('throttle:10,1')->name('password.email');
+    Route::post('/forgot-password', [ForgotPasswordController::class, 'store'])->middleware('throttle:10,1,guest-forgot-password')->name('password.email');
     Route::get('/reset-password/{token}', [ResetPasswordController::class, 'create'])->name('password.reset');
-    Route::post('/reset-password', [ResetPasswordController::class, 'store'])->middleware('throttle:10,1')->name('password.update');
+    Route::post('/reset-password', [ResetPasswordController::class, 'store'])->middleware('throttle:10,1,guest-reset-password')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -87,6 +88,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/messages', [MessagesController::class, 'index'])->name('messages.index');
     Route::get('/wallet', [WalletController::class, 'index'])->name('wallet.index');
     Route::get('/settings', [SettingsController::class, 'show'])->name('settings.index');
+    // Signed-in password change (the emailed reset flow above is for
+    // signed-out recovery). Throttle matches the admin own-password
+    // change: 5 attempts per hour, in its own bucket.
+    Route::get('/settings/password', [ChangePasswordController::class, 'edit'])->name('settings.password.edit');
+    Route::put('/settings/password', [ChangePasswordController::class, 'update'])->middleware('throttle:5,60,account-password-change')->name('settings.password.update');
     Route::put('/settings/notifications', [SettingsController::class, 'updateNotifications'])->name('settings.notifications.update');
     Route::post('/settings/notifications/read', [SettingsController::class, 'markNotificationsRead'])->name('settings.notifications.read');
 
@@ -158,12 +164,15 @@ Route::middleware('auth')->group(function () {
     Route::post('/deals/{deal}/draft/review', [DealDraftController::class, 'review'])->name('deals.draft.review');
     Route::post('/deals/{deal}/final-link', [DealDraftController::class, 'finalLink'])->name('deals.final-link');
     Route::get('/deals/{deal}/payout', [DealPayoutController::class, 'show'])->name('deals.payout');
-    Route::post('/deals/{deal}/payout/method', [DealPayoutController::class, 'storeMethod'])->name('deals.payout.method');
+    Route::post('/deals/{deal}/payout/method', [DealPayoutController::class, 'storeMethod'])->middleware('throttle:20,60,payout-method')->name('deals.payout.method');
+    // Sensitive-write throttles: the third throttle parameter is a key
+    // prefix — without it Laravel keys every throttle bucket by user/IP
+    // alone and these routes would share one counter.
     // Lane K: rail selection (PATCH) + non-escrow receipt confirmation.
     // MERGE: K's confirm route keeps the name deals.payout.confirm; Lane C's
     // per-payout escrow route is renamed deals.payouts.confirm (its URI has
     // /payouts/{payout}/) — no C test uses the old name (they use literal URIs).
-    Route::patch('/deals/{deal}/payout', [DealPayoutController::class, 'update'])->name('deals.payout.update');
+    Route::patch('/deals/{deal}/payout', [DealPayoutController::class, 'update'])->middleware('throttle:30,60,payout-rail')->name('deals.payout.update');
     Route::post('/deals/{deal}/payout/confirm', [DealPayoutController::class, 'confirmReceipt'])->middleware('source-answered:deal_close')->name('deals.payout.confirm');
     Route::post('/deals/{deal}/payouts/{payout}/confirm', [DealPayoutController::class, 'confirm'])->middleware('source-answered:deal_close')->name('deals.payouts.confirm');
     Route::post('/deals/{deal}/reviews', [ReviewController::class, 'store'])->name('deals.reviews.store');
@@ -202,10 +211,10 @@ Route::middleware('auth')->group(function () {
         Route::post('/profile/availability', [Creator\ProfileItemsController::class, 'storeAvailability'])->name('profile.availability.store');
         Route::delete('/profile/availability/{availability}', [Creator\ProfileItemsController::class, 'destroyAvailability'])->name('profile.availability.destroy')->whereNumber('availability');
         Route::get('/bio', [Creator\BioVerificationController::class, 'index'])->name('bio.index');
-        Route::post('/bio', [Creator\BioVerificationController::class, 'store'])->name('bio.store');
+        Route::post('/bio', [Creator\BioVerificationController::class, 'store'])->middleware('throttle:10,60,bio-issue')->name('bio.store');
         Route::get('/bio/{bioVerification}', [Creator\BioVerificationController::class, 'show'])->name('bio.show');
-        Route::post('/bio/{bioVerification}/check', [Creator\BioVerificationController::class, 'check'])->name('bio.check');
-        Route::post('/bio/{bioVerification}/proof', [Creator\BioVerificationController::class, 'submitProof'])->name('bio.proof');
+        Route::post('/bio/{bioVerification}/check', [Creator\BioVerificationController::class, 'check'])->middleware('throttle:10,15,bio-check')->name('bio.check');
+        Route::post('/bio/{bioVerification}/proof', [Creator\BioVerificationController::class, 'submitProof'])->middleware('throttle:10,60,bio-proof')->name('bio.proof');
         Route::get('/crm', [Creator\CrmIssueController::class, 'index'])->name('crm.index');
         Route::get('/crm/{issue}', [Creator\CrmIssueController::class, 'show'])->name('crm.show');
     });
@@ -279,7 +288,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/ledger/{ledger}/mark-paid', [Admin\ReferralLedgerController::class, 'markPaid'])->name('ledger.mark-paid');
         Route::get('/partners', [Admin\ReferralPartnerController::class, 'index'])->name('partners.index');
         Route::get('/partners/{brand}', [Admin\ReferralPartnerController::class, 'show'])->name('partners.show');
-        Route::post('/partners', [Admin\ReferralPartnerController::class, 'store'])->name('partners.store');
+        // #61/#62 reconciliation: POST /partners (partners.store) removed.
+        // It wrote partner history only -- it never updated the brand's
+        // current partner fields that referral money reads, had no
+        // same-person guard, and allowed backdated/role changes history
+        // alone could not honour. The single partner-change path is
+        // POST /ledger/brand/{brand}/partner (referral.partner.reassign)
+        // above; /partners is now read-only history.
 
         // Brief 8a: users (#70-73)
         Route::get('/users', [Admin\UserController::class, 'index'])->name('users.index');
@@ -302,14 +317,24 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         // Brief 8a: admin accounts (#74, #75, #77) — managing others is super-admin only
         Route::get('/admins', [Admin\AdminAccountController::class, 'index'])->name('admins.index');
-        Route::post('/admins', [Admin\AdminAccountController::class, 'store'])->name('admins.store');
+        Route::post('/admins', [Admin\AdminAccountController::class, 'store'])->middleware('throttle:10,60,admin-create')->name('admins.store');
         Route::post('/admins/{admin}/disable', [Admin\AdminAccountController::class, 'disable'])->whereNumber('admin')->name('admins.disable');
         Route::post('/admins/{admin}/enable', [Admin\AdminAccountController::class, 'enable'])->whereNumber('admin')->name('admins.enable');
-        Route::post('/admins/{admin}/password', [Admin\AdminAccountController::class, 'resetPassword'])->whereNumber('admin')->name('admins.password');
-        Route::post('/account/password', [Admin\AdminAccountController::class, 'changeOwnPassword'])->name('account.password');
+        Route::post('/admins/{admin}/password', [Admin\AdminAccountController::class, 'resetPassword'])->middleware('throttle:10,60,admin-password-reset')->whereNumber('admin')->name('admins.password');
+        Route::post('/account/password', [Admin\AdminAccountController::class, 'changeOwnPassword'])->middleware('throttle:5,60,admin-password-change')->name('account.password');
 
         // Brief 8a: audit log (#78)
         Route::get('/audit', [Admin\AuditLogController::class, 'index'])->name('audit.index');
+
+        // E2: scheduler health (read-only heartbeat listing)
+        Route::get('/scheduler-health', [Admin\SchedulerHealthController::class, 'index'])->name('scheduler-health.index');
+
+        // E6: invite-code oversight (read-only; admin guard only)
+        Route::get('/invite-codes', [Admin\InviteCodeController::class, 'index'])->name('invite-codes.index');
+
+        // E5: challenge oversight (read-only list; judging stays on the
+        // existing challenges.judge endpoint from the challenge page)
+        Route::get('/challenges', [Admin\ChallengeAdminController::class, 'index'])->name('challenges.index');
 
         // Brief 8b: platform settings, subscriptions, clipping pages (#64, #65)
         Route::get('/settings/platform', [Admin\PlatformSettingsController::class, 'index'])->name('settings.platform.index');

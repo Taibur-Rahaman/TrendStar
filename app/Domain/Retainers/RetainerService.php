@@ -7,6 +7,8 @@ use App\Domain\Referral\ReferralLedgerService;
 use App\Models\Deal;
 use App\Models\Retainer;
 use App\Models\RetainerBilling;
+use App\Models\User;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use InvalidArgumentException;
@@ -45,35 +47,47 @@ final class RetainerService
             throw new InvalidArgumentException('Retainer amount cannot be negative.');
         }
 
-        // A competing retainer in the same exclusive category is rejected.
-        if ($exclusive && (bool) config('trendstar.retainer.category_exclusivity')) {
-            $competing = Retainer::query()
-                ->where('brand_user_id', $brandUserId)
-                ->where('creator_user_id', $creatorUserId)
-                ->where('category', $category)
-                ->where('is_exclusive', true)
-                ->where('status', 'active')
-                ->exists();
+        return DeadlockRetry::transaction(function () use ($brandUserId, $creatorUserId, $category, $durationMonths, $monthlyAmountMinor, $deliverables, $exclusive) {
+            // Lock both parties' user rows (id order, so two creates
+            // for the same pair cannot deadlock each other) and run
+            // the exclusivity check inside: simultaneous exclusive
+            // creates for one pair + category serialise instead of
+            // both passing the check. (A non-exclusive double-submit
+            // still creates two retainers, as sequentially — that is
+            // the create-action idempotency-key item, not locking.)
+            User::query()->whereIn('id', [$brandUserId, $creatorUserId])
+                ->orderBy('id')->lockForUpdate()->get();
 
-            if ($competing) {
-                throw new InvalidArgumentException('An active exclusive retainer already exists for this category.');
+            // A competing retainer in the same exclusive category is rejected.
+            if ($exclusive && (bool) config('trendstar.retainer.category_exclusivity')) {
+                $competing = Retainer::query()
+                    ->where('brand_user_id', $brandUserId)
+                    ->where('creator_user_id', $creatorUserId)
+                    ->where('category', $category)
+                    ->where('is_exclusive', true)
+                    ->where('status', 'active')
+                    ->exists();
+
+                if ($competing) {
+                    throw new InvalidArgumentException('An active exclusive retainer already exists for this category.');
+                }
             }
-        }
 
-        $startsAt = CarbonImmutable::today();
+            $startsAt = CarbonImmutable::today();
 
-        return Retainer::create([
-            'brand_user_id' => $brandUserId,
-            'creator_user_id' => $creatorUserId,
-            'category' => $category,
-            'duration_months' => $durationMonths,
-            'monthly_amount_minor' => $monthlyAmountMinor,
-            'deliverables' => $deliverables ?? config('trendstar.retainer.default_deliverables'),
-            'is_exclusive' => $exclusive,
-            'status' => 'active',
-            'starts_at' => $startsAt,
-            'ends_at' => $startsAt->addMonths($durationMonths),
-        ]);
+            return Retainer::create([
+                'brand_user_id' => $brandUserId,
+                'creator_user_id' => $creatorUserId,
+                'category' => $category,
+                'duration_months' => $durationMonths,
+                'monthly_amount_minor' => $monthlyAmountMinor,
+                'deliverables' => $deliverables ?? config('trendstar.retainer.default_deliverables'),
+                'is_exclusive' => $exclusive,
+                'status' => 'active',
+                'starts_at' => $startsAt,
+                'ends_at' => $startsAt->addMonths($durationMonths),
+            ]);
+        });
     }
 
     /** Bill one calendar month. Idempotent: the same month billed twice returns the first billing. */
@@ -83,40 +97,51 @@ final class RetainerService
         $periodStart = $month->startOfMonth();
         $periodEnd = $month->endOfMonth();
 
-        $existing = RetainerBilling::query()
-            ->where('retainer_id', $retainer->id)
-            ->whereDate('period_start', $periodStart->toDateString())
-            ->first();
+        return DeadlockRetry::transaction(function () use ($retainer, $periodStart, $periodEnd) {
+            // Lock the retainer row and re-check for an existing
+            // billing inside: unique(retainer_id, period_start) backs
+            // the billing row, but the Deal is created first — without
+            // the lock a simultaneous double-bill creates two deals
+            // and the loser's billing insert then fails on the unique,
+            // leaving an orphan deal awaiting escrow.
+            Retainer::query()->whereKey($retainer->id)->lockForUpdate()->firstOrFail();
+            $retainer->refresh();
 
-        if ($existing !== null) {
-            return $existing;
-        }
+            $existing = RetainerBilling::query()
+                ->where('retainer_id', $retainer->id)
+                ->whereDate('period_start', $periodStart->toDateString())
+                ->first();
 
-        $deal = Deal::create([
-            'reference' => DealReference::generate(),
-            'campaign_id' => null,
-            'brand_user_id' => $retainer->brand_user_id,
-            'creator_user_id' => $retainer->creator_user_id,
-            'title' => "Retainer — {$retainer->category} — {$periodStart->format('Y-m')}",
-            'amount_minor' => $retainer->monthly_amount_minor,
-            'currency' => config('trendstar.default_currency'),
-            'status' => 'awaiting_escrow',
-            'source' => 'retainer_month',
-            'retainer_id' => $retainer->id,
-        ]);
+            if ($existing !== null) {
+                return $existing;
+            }
 
-        // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
-        // partners onto the monthly retainer deal.
-        app(ReferralLedgerService::class)->snapshotPartners($deal);
+            $deal = Deal::create([
+                'reference' => DealReference::generate(),
+                'campaign_id' => null,
+                'brand_user_id' => $retainer->brand_user_id,
+                'creator_user_id' => $retainer->creator_user_id,
+                'title' => "Retainer — {$retainer->category} — {$periodStart->format('Y-m')}",
+                'amount_minor' => $retainer->monthly_amount_minor,
+                'currency' => config('trendstar.default_currency'),
+                'status' => 'awaiting_escrow',
+                'source' => 'retainer_month',
+                'retainer_id' => $retainer->id,
+            ]);
 
-        return RetainerBilling::create([
-            'retainer_id' => $retainer->id,
-            'deal_id' => $deal->id,
-            'period_start' => $periodStart->toDateString(),
-            'period_end' => $periodEnd->toDateString(),
-            'amount_minor' => $retainer->monthly_amount_minor,
-            'billed_at' => now(),
-        ]);
+            // MERGE (Lane G INTEGRATION §7): freeze the brand's current referral
+            // partners onto the monthly retainer deal.
+            app(ReferralLedgerService::class)->snapshotPartners($deal);
+
+            return RetainerBilling::create([
+                'retainer_id' => $retainer->id,
+                'deal_id' => $deal->id,
+                'period_start' => $periodStart->toDateString(),
+                'period_end' => $periodEnd->toDateString(),
+                'amount_minor' => $retainer->monthly_amount_minor,
+                'billed_at' => now(),
+            ]);
+        });
     }
 
     public function cancel(Retainer $retainer): Retainer

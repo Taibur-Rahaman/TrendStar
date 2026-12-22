@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 /**
@@ -26,7 +27,9 @@ class ForgotPasswordController extends Controller
             'email' => ['required', 'email', 'max:190'],
         ]);
 
-        Password::sendResetLink($request->only('email'));
+        // Accounts store lowercased emails and the broker lookup is
+        // exact, so normalize the same way login/registration do.
+        Password::sendResetLink(['email' => Str::lower(trim((string) $request->input('email')))]);
 
         return back()->with('status', 'If an account exists for that email, we sent a password reset link.');
     }

@@ -13,6 +13,8 @@ use App\Models\EscrowHold;
 use App\Models\Payout;
 use App\Models\User;
 use App\Models\WalletLedgerEntry;
+use App\Support\DeadlockRetry;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /** Group C owns escrow funding, 30%/cashback counting, milestones, disputes, payouts. */
@@ -23,6 +25,17 @@ final class EscrowService
     /** Brand funds the deal: stub charge, escrow hold(s), ledger entry. */
     public function fund(Deal $deal, string $gateway = 'sslcommerz'): Deal
     {
+        // Single-attempt on purpose: the gateway charge runs inside
+        // this transaction, so a deadlock retry could charge twice
+        // once a live gateway replaces the stub (see DeadlockRetry).
+        return DB::transaction(fn () => $this->fundLocked($deal, $gateway));
+    }
+
+    private function fundLocked(Deal $deal, string $gateway): Deal
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         if ($deal->status !== 'awaiting_escrow') {
             throw new InvalidArgumentException('Only an unfunded deal can be funded.');
         }
@@ -59,6 +72,22 @@ final class EscrowService
      */
     public function finaliseApproval(Deal $deal): Deal
     {
+        return DeadlockRetry::transaction(fn () => $this->finaliseApprovalLocked($deal));
+    }
+
+    private function finaliseApprovalLocked(Deal $deal): Deal
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
+        if ($deal->status !== 'draft_submitted') {
+            throw new InvalidArgumentException('No draft is awaiting review on this deal.');
+        }
+
+        // Serialise the monthly deal-number count per creator, so two
+        // concurrent approvals cannot both take the same deal number.
+        User::query()->whereKey($deal->creator_user_id)->lockForUpdate()->firstOrFail();
+
         $now = now();
         $number = MonthlyDealCounter::nextNumberFor((int) $deal->creator_user_id, $now);
         $split = $this->calculator->split((int) $deal->amount_minor, $number);
@@ -123,6 +152,14 @@ final class EscrowService
      */
     public function releaseDeal(Deal $deal): array
     {
+        return DeadlockRetry::transaction(fn () => $this->releaseDealLocked($deal));
+    }
+
+    private function releaseDealLocked(Deal $deal): array
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
         $now = now();
         // Brief 8a: a creator on hold gets no payout release. Their
         // payouts stay queued and go out once the hold is lifted.
@@ -159,6 +196,23 @@ final class EscrowService
      */
     public function refundDeal(Deal $deal, int $amountMinor, string $reference): array
     {
+        return DeadlockRetry::transaction(fn () => $this->refundDealLocked($deal, $amountMinor, $reference));
+    }
+
+    private function refundDealLocked(Deal $deal, int $amountMinor, string $reference): array
+    {
+        Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+        $deal->refresh();
+
+        // Holds that exist but are no longer held were already refunded
+        // or released: crediting again would pay the brand twice. (The
+        // no-hold-rows case keeps the dispute fallback credit.)
+        if ($amountMinor > 0
+            && ! $deal->escrowHolds()->where('status', 'held')->exists()
+            && $deal->escrowHolds()->exists()) {
+            throw new InvalidArgumentException('The escrow for this deal is no longer held; it cannot be refunded again.');
+        }
+
         $now = now();
         $holds = 0;
         $milestoneIds = [];
@@ -195,16 +249,36 @@ final class EscrowService
         $holds = 0;
         foreach (EscrowHold::query()->where('status', 'held')->whereNotNull('release_at')->where('release_at', '<=', $now)
             ->whereDoesntHave('deal', fn ($q) => $q->whereIn('creator_user_id', $heldIds))->get() as $hold) {
-            $hold->forceFill(['status' => 'released', 'released_at' => $now])->save();
-            $holds++;
+            // Lock + re-read each row so a concurrent release run
+            // (scheduler vs admin button) cannot double-count it.
+            $released = DeadlockRetry::transaction(function () use ($hold, $now) {
+                EscrowHold::query()->whereKey($hold->id)->lockForUpdate()->firstOrFail();
+                $hold->refresh();
+                if ($hold->status !== 'held' || $hold->release_at === null || $hold->release_at->greaterThan($now)) {
+                    return false;
+                }
+                $hold->forceFill(['status' => 'released', 'released_at' => $now])->save();
+
+                return true;
+            });
+            $holds += $released ? 1 : 0;
         }
         $payouts = 0;
         foreach (Payout::query()->where('status', 'queued')->whereNotNull('hold_release_at')->where('hold_release_at', '<=', $now)->whereNotIn('user_id', $heldIds)->get() as $payout) {
-            $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
-            if ($payout->deal_milestone_id) {
-                DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
-            }
-            $payouts++;
+            $released = DeadlockRetry::transaction(function () use ($payout, $now) {
+                Payout::query()->whereKey($payout->id)->lockForUpdate()->firstOrFail();
+                $payout->refresh();
+                if ($payout->status !== 'queued' || $payout->hold_release_at === null || $payout->hold_release_at->greaterThan($now)) {
+                    return false;
+                }
+                $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
+                if ($payout->deal_milestone_id) {
+                    DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
+                }
+
+                return true;
+            });
+            $payouts += $released ? 1 : 0;
         }
 
         return [$holds, $payouts];
@@ -213,6 +287,18 @@ final class EscrowService
     /** Creator confirms receipt: payout paid out, deal paid_out when all payouts are done, ledger credited. */
     public function confirmReceipt(Payout $payout): Payout
     {
+        return DeadlockRetry::transaction(fn () => $this->confirmReceiptLocked($payout));
+    }
+
+    private function confirmReceiptLocked(Payout $payout): Payout
+    {
+        // Lock deal -> payout (the order refund/release use) and re-read
+        // both, so concurrent confirms cannot credit the wallet twice.
+        $deal = Deal::query()->whereKey($payout->deal_id)->lockForUpdate()->firstOrFail();
+        Payout::query()->whereKey($payout->id)->lockForUpdate()->firstOrFail();
+        $payout->refresh();
+        $payout->setRelation('deal', $deal);
+
         if (! $payout->isReleasable()) {
             throw new InvalidArgumentException('This payout is still on hold.');
         }
@@ -224,9 +310,9 @@ final class EscrowService
             DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'paid_out']);
         }
 
+        $payout->loadMissing('user');
         WalletLedgerEntry::record($payout->user, 'payout_received', (int) $payout->amount_minor, $payout->deal);
 
-        $deal = $payout->deal;
         if ($deal->payouts()->where('status', '!=', 'paid_out')->doesntExist()) {
             $deal->forceFill(['status' => 'paid_out', 'paid_out_at' => now()])->save();
 

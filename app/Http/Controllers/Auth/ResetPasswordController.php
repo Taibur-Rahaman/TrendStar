@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Support\SessionInvalidation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Password;
@@ -34,15 +35,30 @@ class ResetPasswordController extends Controller
             'password' => ['required', 'confirmed', PasswordRule::min(8)->letters()->numbers()],
         ]);
 
+        $resetUserId = null;
         $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
-            function ($user, string $password): void {
+            [
+                // Accounts store lowercased emails; broker lookup is exact.
+                'email' => Str::lower(trim((string) $request->input('email'))),
+                'password' => $request->input('password'),
+                'password_confirmation' => $request->input('password_confirmation'),
+                'token' => $request->input('token'),
+            ],
+            function ($user, string $password) use (&$resetUserId): void {
+                $resetUserId = $user->id;
                 $user->forceFill([
                     'password' => $password,
                     'remember_token' => Str::random(60),
                 ])->save();
             }
         );
+
+        if ($status === Password::PASSWORD_RESET && $resetUserId !== null) {
+            // A reset must end the account's other signed-in sessions
+            // (e.g. after a suspected compromise), not just rotate the
+            // remember token — same rule as the admin password reset.
+            SessionInvalidation::forgetGuardSessions('web', (int) $resetUserId);
+        }
 
         if ($status !== Password::PASSWORD_RESET) {
             return back()->withInput($request->only('email'))->withErrors(['email' => __($status)]);

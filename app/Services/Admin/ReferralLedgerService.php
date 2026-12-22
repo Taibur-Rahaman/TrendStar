@@ -7,6 +7,7 @@ use App\Models\Admin;
 use App\Models\BrandProfile;
 use App\Models\Deal;
 use App\Models\ReferralLedger;
+use App\Support\DeadlockRetry;
 use Carbon\Carbon;
 
 /**
@@ -88,15 +89,24 @@ class ReferralLedgerService
     /** Mark a ledger row paid (admin bookkeeping only — no payout is sent). */
     public function markPaid(ReferralLedger $row, Admin $admin): ReferralLedger
     {
-        $row->forceFill([
-            'status' => ReferralLedger::STATUS_PAID,
-            'paid_at' => Carbon::now(),
-        ])->save();
+        return DeadlockRetry::transaction(function () use ($row, $admin) {
+            ReferralLedger::query()->whereKey($row->id)->lockForUpdate()->firstOrFail();
+            $row->refresh();
 
-        AdminAudit::log($admin, 'ledger.mark_paid', ReferralLedger::class, $row->id, [
-            'status' => [ReferralLedger::STATUS_PENDING, ReferralLedger::STATUS_PAID],
-        ]);
+            if ($row->status === ReferralLedger::STATUS_PAID) {
+                return $row->refresh();
+            }
 
-        return $row->refresh();
+            $row->forceFill([
+                'status' => ReferralLedger::STATUS_PAID,
+                'paid_at' => Carbon::now(),
+            ])->save();
+
+            AdminAudit::log($admin, 'ledger.mark_paid', ReferralLedger::class, $row->id, [
+                'status' => [ReferralLedger::STATUS_PENDING, ReferralLedger::STATUS_PAID],
+            ]);
+
+            return $row->refresh();
+        });
     }
 }

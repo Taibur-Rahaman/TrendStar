@@ -2,6 +2,8 @@
 
 namespace App\Domain\Clipping;
 
+use App\Domain\Social\InstagramBusinessDiscoveryClient;
+use App\Domain\Social\InstagramSocialApiClient;
 use App\Domain\Social\SocialApiClientResolver;
 use App\Enums\SocialPlatform;
 use App\Models\ClippingDeal;
@@ -37,6 +39,9 @@ use Carbon\CarbonInterface;
  * unknown answer (API error, dead token, unconfigured platform, no
  * connected account) means no action at all.
  *
+ * G6: a deal whose short/post link never resolved gets resolution
+ * retried here first; still unresolved is unknown (no action).
+ *
  * Honest limitation: when the platform is unconfigured (the resolver
  * returns null) the check skips the deal (unknown) and release proceeds
  * as today — the hold-check cannot prove anything without a configured
@@ -56,9 +61,12 @@ final class ClippingHoldCheckService
     {
         $now = $now ?? now();
 
+        // G6: deals whose link never resolved (short link / post
+        // link) are included so resolution is retried here;
+        // isCandidate() below keeps non-video links out of the
+        // checked count, as before.
         $deals = ClippingDeal::query()
-            ->whereNotNull('post_platform')
-            ->whereNotNull('external_video_id')
+            ->whereNotNull('post_url')
             ->whereHas('deal', fn ($q) => $q->where('status', 'in_hold'))
             ->with('deal')
             ->get();
@@ -68,7 +76,13 @@ final class ClippingHoldCheckService
         $flagged = 0;
         $skipped = 0;
 
+        $postLinks = new ClippingPostLinkResolver($this->clients);
+
         foreach ($deals as $clipping) {
+            if (! $postLinks->isCandidate($clipping)) {
+                continue;
+            }
+
             $checked++;
 
             // Already decided by an earlier run / the admin: nothing to
@@ -77,6 +91,17 @@ final class ClippingHoldCheckService
             if ($clipping->video_deleted_at !== null || $clipping->fake_view_flagged) {
                 $skipped++;
                 continue;
+            }
+
+            // G6 backfill: retry short-link / post-link resolution
+            // (after the already-decided skip above, so no HTTP is
+            // spent on decided deals). Still unresolved = unknown,
+            // no action, exactly like a null existence answer.
+            if ($clipping->post_platform === null || $clipping->external_video_id === null) {
+                if (! $postLinks->resolveAndPersist($clipping)) {
+                    $skipped++;
+                    continue;
+                }
             }
 
             $platform = SocialPlatform::tryFrom((string) $clipping->post_platform);
@@ -100,10 +125,34 @@ final class ClippingHoldCheckService
                 ->where('status', 'connected')
                 ->first();
 
-            // YouTube is API-key auth: a public video checks with no
-            // connected account. Every other platform needs the
+            // Instagram (PLAN.md §5.3): creator-connected insights
+            // (§5.3b) read the creator's own media with their Page
+            // token, and Business Discovery (§5.3a) authenticates as
+            // TrendStar's own IG account, so the creator need not
+            // connect anything for the fallback. Only when there is
+            // NO connected account at all is a transient, unpersisted
+            // account built from the username form of the stored post
+            // URL (carrying only that username, for Business
+            // Discovery) — a real connected account is never replaced,
+            // or its token / IG account ID would be lost.
+            if ($platform === SocialPlatform::Instagram
+                && ($client instanceof InstagramSocialApiClient || $client instanceof InstagramBusinessDiscoveryClient)
+                && $account === null) {
+                $username = (new VideoUrlResolver)->instagramUsername((string) $clipping->post_url);
+                $account = $username !== null
+                    ? new SocialAccount(['metadata' => ['instagram_username' => $username]])
+                    : $account;
+            }
+
+            // YouTube is API-key auth and Instagram Business Discovery
+            // is TrendStar-account auth: both fetch with no connected
+            // creator account (the Instagram composite itself returns
+            // not_configured / null, with no HTTP call, when neither
+            // IG route is available). Every other platform needs the
             // creator's connected account (and its token).
-            if ($account === null && $platform !== SocialPlatform::Youtube) {
+            if ($account === null && $platform !== SocialPlatform::Youtube
+                && ! $client instanceof InstagramSocialApiClient
+                && ! $client instanceof InstagramBusinessDiscoveryClient) {
                 $skipped++;
                 continue;
             }

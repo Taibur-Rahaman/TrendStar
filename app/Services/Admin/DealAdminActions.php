@@ -50,12 +50,21 @@ final class DealAdminActions
             throw new InvalidArgumentException('Unknown payment status.');
         }
 
-        $from = (string) $deal->status;
-        if (! in_array($from, self::ALLOWED_FROM[$target], true)) {
-            throw new InvalidArgumentException("A deal that is {$from} cannot be set to {$target}.");
-        }
+        // Single-attempt on purpose (no DeadlockRetry): the 'funded'
+        // branch runs EscrowService::fund(), whose gateway charge
+        // must never be replayed by a deadlock retry.
+        return DB::transaction(function () use ($deal, $target, $reason, $admin, $ip) {
+            // Lock + re-read before the allowed-from check and the held
+            // total, so simultaneous corrections cannot both execute
+            // (e.g. two refunds crediting the brand twice).
+            Deal::query()->whereKey($deal->id)->lockForUpdate()->firstOrFail();
+            $deal->refresh();
 
-        return DB::transaction(function () use ($deal, $target, $reason, $admin, $ip, $from) {
+            $from = (string) $deal->status;
+            if (! in_array($from, self::ALLOWED_FROM[$target], true)) {
+                throw new InvalidArgumentException("A deal that is {$from} cannot be set to {$target}.");
+            }
+
             $reference = 'ADMIN-'.$admin->id.'-'.now()->format('YmdHis');
             $detail = [];
 

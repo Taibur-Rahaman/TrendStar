@@ -9,6 +9,7 @@ use App\Models\ChallengePool;
 use App\Models\ChallengePrize;
 use App\Models\Deal;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -73,8 +74,25 @@ final class ChallengeService
     /** One video per creator per pool; entries close at the deadline. */
     public function submitEntry(ChallengePool $pool, User $creator, string $videoUrl, ?CarbonInterface $submittedAt = null): ChallengeEntry
     {
+        return DeadlockRetry::transaction(fn () => $this->submitEntryLocked($pool, $creator, $videoUrl, $submittedAt));
+    }
+
+    private function submitEntryLocked(ChallengePool $pool, User $creator, string $videoUrl, ?CarbonInterface $submittedAt): ChallengeEntry
+    {
+        // Lock the pool so the one-entry and participant-limit checks
+        // serialise (the DB unique backs one-entry, but not the limit).
+        ChallengePool::query()->whereKey($pool->id)->lockForUpdate()->firstOrFail();
+        $pool->refresh();
+
         $submittedAt ??= now();
 
+        // Self-dealing guard (same rule as CampaignPolicy::apply — nobody
+        // enters their own campaign): the pool's brand must not enter its
+        // own challenge, report its own views and win its own prize pool
+        // and participation pay back.
+        if ((int) $pool->brand_user_id === (int) $creator->id) {
+            throw new InvalidArgumentException('You cannot enter your own challenge.');
+        }
         if ($pool->status !== 'escrowed') {
             throw new InvalidArgumentException('This challenge is no longer taking entries.');
         }
@@ -114,9 +132,21 @@ final class ChallengeService
             throw new InvalidArgumentException('Views cannot be negative.');
         }
 
-        $counted = $entry->viewWindowOpenAt($reportedAt) ? $views : 0;
+        DeadlockRetry::transaction(function () use ($entry, $views, $reportedAt) {
+            // Lock pool -> entry (judge() locks the pool first too) and
+            // re-read both: a view report racing judging, or two reports
+            // racing each other, cannot move counted views after prizes
+            // are fixed or lose an increment.
+            $pool = ChallengePool::query()->whereKey($entry->challenge_pool_id)->lockForUpdate()->firstOrFail();
+            ChallengeEntry::query()->whereKey($entry->id)->lockForUpdate()->firstOrFail();
+            $entry->refresh();
 
-        \DB::transaction(function () use ($entry, $views, $counted, $reportedAt) {
+            if ($entry->status === 'paid' || $pool->status === 'judged') {
+                throw new InvalidArgumentException('This challenge has already been judged.');
+            }
+
+            $counted = $entry->viewWindowOpenAt($reportedAt) ? $views : 0;
+
             $entry->viewReports()->create([
                 'reported_views' => $views,
                 'counted_views' => $counted,
@@ -139,6 +169,14 @@ final class ChallengeService
      */
     public function judge(ChallengePool $pool): ChallengePool
     {
+        return DeadlockRetry::transaction(fn () => $this->judgeLocked($pool));
+    }
+
+    private function judgeLocked(ChallengePool $pool): ChallengePool
+    {
+        ChallengePool::query()->whereKey($pool->id)->lockForUpdate()->firstOrFail();
+        $pool->refresh();
+
         if ($pool->status === 'judged') {
             throw new InvalidArgumentException('This challenge has already been judged.');
         }
@@ -167,7 +205,7 @@ final class ChallengeService
 
         $now = now();
 
-        \DB::transaction(function () use ($pool, $entries, $prizes, $participationEach, $now) {
+        DeadlockRetry::transaction(function () use ($pool, $entries, $prizes, $participationEach, $now) {
             foreach ($entries as $i => $entry) {
                 $entry->forceFill(['rank' => $i + 1, 'status' => 'ranked'])->save();
 
@@ -191,6 +229,9 @@ final class ChallengeService
 
     private function payOut(ChallengePool $pool, ChallengeEntry $entry, string $kind, ?int $rank, int $gross, CarbonInterface $now): ChallengePrize
     {
+        // Serialise the monthly deal-number count per creator.
+        User::query()->whereKey($entry->creator_user_id)->lockForUpdate()->firstOrFail();
+
         $split = LaneIPayoutSplit::split($gross, $entry->creator_user_id, $now);
 
         $deal = new Deal;

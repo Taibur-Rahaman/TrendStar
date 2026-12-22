@@ -8,14 +8,28 @@ use App\Http\Requests\StoreDraftRequest;
 use App\Http\Requests\SubmitFinalLinkRequest;
 use App\Models\Deal;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 use InvalidArgumentException;
+use Throwable;
 
 class DealDraftController extends Controller
 {
     public function store(StoreDraftRequest $request, Deal $deal, DraftService $drafts): RedirectResponse
     {
-        $path = $request->file('draft')->store("deals/{$deal->id}/drafts");
-        $drafts->submitDraft($deal, $path, $request->validated('caption'));
+        // Pin the PRIVATE disk explicitly (like the UGC video): a draft is
+        // deal-private work product, so it must never land on the public
+        // disk just because FILESYSTEM_DISK was changed on the server.
+        $path = $request->file('draft')->store("deals/{$deal->id}/drafts", 'local');
+        try {
+            $drafts->submitDraft($deal, $path, $request->validated('caption'));
+        } catch (Throwable $e) {
+            // Orphan sweep: the file is stored before the service runs, so
+            // any failure there (status race, DB error) must not leave a
+            // private draft file with no deliverable row pointing at it.
+            Storage::disk('local')->delete($path);
+
+            throw $e;
+        }
 
         return redirect()->route('deals.show', $deal)->with('status', 'Draft submitted. The brand has 72 hours to review.');
     }

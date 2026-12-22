@@ -62,8 +62,14 @@ class ClippingViewFetchTest extends TestCase
         $this->assertSame('https://example.com/post/1', $clipping->post_url);
     }
 
-    public function test_submit_post_link_leaves_platform_and_video_id_null_for_short_link(): void
+    public function test_submit_post_link_leaves_platform_and_video_id_null_when_short_link_redirect_fails(): void
     {
+        // G6: short links are followed server-side now; when the
+        // redirect cannot be followed the columns stay NULL exactly
+        // as before (see FacebookShortLinkResolverTest for the
+        // resolving cases). Faked — no real HTTP in tests.
+        Http::fake(['fb.watch/*' => Http::response('gone', 404)]);
+
         $deal = $this->fundedDeal();
 
         $clipping = app(ClippingDealService::class)->submitPostLink(

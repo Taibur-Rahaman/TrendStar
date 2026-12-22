@@ -48,8 +48,13 @@ class LiveSessionController extends Controller
             ->with('status', 'Live session scheduled. Escrow it once the brand has paid.');
     }
 
-    public function show(LiveSession $liveSession): View
+    public function show(Request $request, LiveSession $liveSession): View
     {
+        // The show page carries the flat fee, takeover instructions,
+        // affiliate sales and the completion report — private to the
+        // session's brand and creator, like every write sibling below.
+        $this->authorizeSessionParty($request, $liveSession);
+
         $liveSession->load(['products', 'affiliateSales', 'deal', 'brand', 'creator']);
 
         return view('live-sessions.show', ['session' => $liveSession]);

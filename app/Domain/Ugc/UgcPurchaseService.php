@@ -10,8 +10,8 @@ use App\Models\Deal;
 use App\Models\UgcLicense;
 use App\Models\UgcListing;
 use App\Models\User;
+use App\Support\DeadlockRetry;
 use Carbon\CarbonInterface;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -26,22 +26,40 @@ final class UgcPurchaseService
 {
     public function buy(UgcListing $listing, User $brand, string $licenseType, ?CarbonInterface $now = null): UgcLicense
     {
-        if ($licenseType === 'exclusive' && ! $listing->hasExclusivePrice()) {
-            throw new InvalidArgumentException('This listing is not offered with an exclusive licence.');
-        }
-        if ($listing->isSold()) {
-            throw new InvalidArgumentException('This listing was already sold exclusively.');
-        }
-        if ((int) $listing->creator_user_id === (int) $brand->id) {
-            throw new InvalidArgumentException('You cannot buy your own listing.');
-        }
-
         $now = $now ?? now();
-        $priceMinor = $licenseType === 'exclusive'
-            ? (int) $listing->exclusive_price_minor
-            : (int) $listing->nonexclusive_price_minor;
 
-        return DB::transaction(function () use ($listing, $brand, $licenseType, $priceMinor, $now) {
+        return DeadlockRetry::transaction(function () use ($listing, $brand, $licenseType, $now) {
+            // Lock the listing and run every guard from locked state, so
+            // simultaneous exclusive buys (or same-brand repeats) cannot
+            // both create a deal + licence.
+            UgcListing::query()->whereKey($listing->id)->lockForUpdate()->firstOrFail();
+            $listing->refresh();
+
+            if ($licenseType === 'exclusive' && ! $listing->hasExclusivePrice()) {
+                throw new InvalidArgumentException('This listing is not offered with an exclusive licence.');
+            }
+            if ($listing->isSold()) {
+                throw new InvalidArgumentException('This listing was already sold exclusively.');
+            }
+            if ((int) $listing->creator_user_id === (int) $brand->id) {
+                throw new InvalidArgumentException('You cannot buy your own listing.');
+            }
+            // Double-submit guard: the same brand buying the same licence type
+            // again would create a second deal + licence for rights it already
+            // holds. (A different licence type is left alone.)
+            if (UgcLicense::query()->where('ugc_listing_id', $listing->id)
+                ->where('brand_user_id', $brand->id)
+                ->where('license_type', $licenseType)->exists()) {
+                throw new InvalidArgumentException('You already hold this licence for this listing.');
+            }
+
+            $priceMinor = $licenseType === 'exclusive'
+                ? (int) $listing->exclusive_price_minor
+                : (int) $listing->nonexclusive_price_minor;
+
+            // Serialise the monthly deal-number count per creator.
+            User::query()->whereKey($listing->creator_user_id)->lockForUpdate()->firstOrFail();
+
             $dealNumber = MonthlyDealCounter::nextNumberFor((int) $listing->creator_user_id, $now);
             $split = CommissionCalculator::fromConfig()->split($priceMinor, $dealNumber);
 

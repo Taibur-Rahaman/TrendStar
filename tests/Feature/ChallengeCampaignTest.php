@@ -70,7 +70,7 @@ class ChallengeCampaignTest extends TestCase
         $this->expectException(InvalidArgumentException::class);
         $this->service->submitEntry(
             $pool, $creator, 'https://example.com/video-1',
-            CarbonImmutable::parse('2026-12-21 00:00:01'), // deadline is 2026-12-20
+            CarbonImmutable::instance($pool->entry_deadline)->addSecond(), // 1s after the entry deadline
         );
     }
 
@@ -191,7 +191,7 @@ class ChallengeCampaignTest extends TestCase
             'participant_limit' => 12,
             'pool_amount_minor' => 1_000_000,
             'participation_pay_minor' => 10_000,
-            'entry_deadline' => '2026-12-20 23:59:59',
+            'entry_deadline' => now()->addDays(7)->format('Y-m-d H:i:s'),
         ], $overrides);
     }
 

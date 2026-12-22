@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Closure;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -17,6 +18,34 @@ final class WebpImage
 {
     public const RULES = ['image', 'mimes:jpg,jpeg,png,webp', 'max:5120'];
 
+    /**
+     * Validation rule companion to RULES: the mime sniff behind 'image' /
+     * 'mimes' only reads the file header, so a truncated or corrupt image
+     * passes validation and then fails GD decoding in store() as an
+     * uncaught RuntimeException (500). Decoding once here turns that into
+     * a normal validation error on the field, before anything is stored.
+     * Files whose sniffed mime is outside the allowed set are left to the
+     * 'mimes' rule so the user sees one error, not two.
+     */
+    public static function decodableRule(): Closure
+    {
+        return function (string $attribute, mixed $value, Closure $fail): void {
+            if (! $value instanceof UploadedFile) {
+                return;
+            }
+            if (! in_array($value->getMimeType(), ['image/jpeg', 'image/png', 'image/webp'], true)) {
+                return;
+            }
+            $path = $value->getRealPath();
+            $decoded = $path === false ? false : @imagecreatefromstring((string) file_get_contents($path));
+            if ($decoded === false) {
+                $fail('The :attribute could not be read as an image. Please choose a valid JPG, PNG or WebP file.');
+            } else {
+                imagedestroy($decoded);
+            }
+        };
+    }
+
     public static function store(UploadedFile $file, string $directory, int $maxSide = 1200, int $quality = 82): string
     {
         $source = @imagecreatefromstring((string) file_get_contents($file->getRealPath()));
@@ -31,15 +60,22 @@ final class WebpImage
         $targetH = max(1, (int) round($height * $scale));
 
         $canvas = imagecreatetruecolor($targetW, $targetH);
+        if ($canvas === false) {
+            imagedestroy($source);
+            throw new RuntimeException('The uploaded file is not a readable image.');
+        }
         imagealphablending($canvas, false);
         imagesavealpha($canvas, true);
         imagecopyresampled($canvas, $source, 0, 0, 0, 0, $targetW, $targetH, $width, $height);
 
         ob_start();
-        imagewebp($canvas, null, $quality);
+        $encoded = imagewebp($canvas, null, $quality);
         $bytes = (string) ob_get_clean();
         imagedestroy($source);
         imagedestroy($canvas);
+        if ($encoded === false || $bytes === '') {
+            throw new RuntimeException('The uploaded file is not a readable image.');
+        }
 
         $path = trim($directory, '/').'/'.Str::uuid().'.webp';
         Storage::disk('public')->put($path, $bytes);

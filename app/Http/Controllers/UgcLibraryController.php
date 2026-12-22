@@ -11,8 +11,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
+use App\Support\WebpImage;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Throwable;
 
 class UgcLibraryController extends Controller
 {
@@ -44,7 +46,17 @@ class UgcLibraryController extends Controller
 
     public function store(StoreUgcListingRequest $request): RedirectResponse
     {
-        $listing = $request->user()->ugcListings()->create($request->listingData());
+        // listingData() stores the video + thumbnail before the listing
+        // row exists; clean both up if creation then fails (orphan sweep).
+        $data = $request->listingData();
+        try {
+            $listing = $request->user()->ugcListings()->create($data);
+        } catch (Throwable $e) {
+            Storage::disk('local')->delete($data['video_path']);
+            WebpImage::delete($data['thumbnail_path'] ?? null);
+
+            throw $e;
+        }
 
         return redirect()->route('ugc.show', $listing)
             ->with('status', 'Video added to the UGC Library.');

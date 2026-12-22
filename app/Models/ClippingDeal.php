@@ -6,6 +6,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * ClippingDeal — merged Lane B schema model + Lane F behaviour.
@@ -61,6 +62,12 @@ class ClippingDeal extends Model
     public function clippingViewSnapshots(): HasMany
     {
         return $this->hasMany(ClippingViewSnapshot::class);
+    }
+
+    /** Most recent view reading (API fetch or manual), for admin visibility (E3). */
+    public function latestSnapshot(): HasOne
+    {
+        return $this->hasOne(ClippingViewSnapshot::class)->latestOfMany(['read_at', 'id']);
     }
 
     public function isPosted(): bool
