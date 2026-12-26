@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Domain\Deals\DraftService;
+use App\Domain\Deals\PayoutRelease;
 use App\Http\Controllers\Controller;
 use App\Models\AdminAuditLog;
 use App\Models\Deal;
@@ -23,6 +24,8 @@ class DealControlController extends Controller
         return view('admin.deals.show', [
             'deal' => $deal,
             'flagged' => $drafts->isFlagged($deal),
+            // #39 etc.: why this deal's payout cannot release, if blocked.
+            'payoutBlockReason' => PayoutRelease::blockReason($deal),
             'holds' => $deal->escrowHolds()->latest('id')->get(),
             'payouts' => $deal->payouts()->latest('id')->get(),
             'ledger' => WalletLedgerEntry::query()->where('deal_id', $deal->id)->latest('id')->limit(20)->get(),

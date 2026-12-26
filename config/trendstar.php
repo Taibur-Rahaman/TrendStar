@@ -146,6 +146,14 @@ return [
     | TrendStar keeps 100% of the fee.
     */
     'subscriptions' => [
+        // Self-serve subscribe/renew gate (2026-12-26): billing is still
+        // the NullBillingGateway stub (no real money moves), so paid
+        // subscriptions must not activate for free. Default OFF =
+        // manual only (admin grant still works, existing active
+        // subscriptions untouched). Turn ON only when a real billing
+        // gateway (Paddle/Polar MoR) is wired and verified live.
+        'self_serve_enabled' => (bool) env('TRENDSTAR_SUBSCRIPTIONS_SELF_SERVE_ENABLED', false),
+
         'brand_pro' => [
             'label' => 'Brand Pro',
             'price_minor' => (int) env('TRENDSTAR_BRAND_PRO_PRICE_MINOR', 149900),

@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnforceAccountStanding;
 use App\Http\Middleware\EnsureSourceAnswered;
+use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -21,6 +22,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Brief 8a: banned / suspended accounts are signed out, held
         // accounts become read-only. Runs on every web request.
         $middleware->appendToGroup('web', EnforceAccountStanding::class);
+
+        // Security headers on every web response (CSP report-only;
+        // HSTS deliberately not hardcoded — deploy-time decision).
+        $middleware->appendToGroup('web', SecurityHeaders::class);
 
         // Admin pages send guests to the admin login, everything else to the marketplace login.
         $middleware->redirectGuestsTo(

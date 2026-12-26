@@ -27,6 +27,9 @@ class SubscriptionController extends Controller
             // rejected too. BrandPro and SponsorPremium render in both modes.
             'isBrand' => ($user->active_mode ?? Mode::Creator) === Mode::Brand,
             'subscriptions' => $user->subscriptions()->latest()->get(),
+            // Stub-billing gate: hide self-serve subscribe/renew while
+            // online payment is not open (service enforces it too).
+            'selfServeEnabled' => (bool) config('trendstar.subscriptions.self_serve_enabled', false),
             'categories' => config('trendstar.categories'),
         ]);
     }

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Referral;
 
+use App\Domain\Verification\PayoutMethodGate;
 use App\Models\Admin;
 use App\Models\BrandProfile;
 use App\Models\Deal;
@@ -463,6 +464,13 @@ final class ReferralLedgerService
 
             if ($payout->status === ReferralPayout::STATUS_PAID) {
                 throw new InvalidArgumentException('This payout was already marked paid.');
+            }
+
+            // #39: admin must not record a referral payout to an
+            // unverified destination method.
+            if (($reason = PayoutMethodGate::reasonForReferralPayout($payout)) !== null) {
+                PayoutMethodGate::logBlocked('referral.mark_payout_paid', $reason, ['referral_payout_id' => $payout->id, 'user_id' => $payout->user_id]);
+                throw new InvalidArgumentException($reason);
             }
 
             $payout->forceFill([

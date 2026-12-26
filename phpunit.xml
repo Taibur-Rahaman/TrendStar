@@ -33,5 +33,8 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Existing flow tests exercise subscribe/renew against the stub;
+             production default stays OFF. Gate tests set it false explicitly. -->
+        <env name="TRENDSTAR_SUBSCRIPTIONS_SELF_SERVE_ENABLED" value="true"/>
     </php>
 </phpunit>

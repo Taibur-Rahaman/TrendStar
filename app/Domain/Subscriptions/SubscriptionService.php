@@ -35,6 +35,7 @@ final class SubscriptionService
      */
     public function subscribe(User $user, SubscriptionPlan $plan, array $meta = []): Subscription
     {
+        $this->assertSelfServeEnabled();
         // Lock the user row for the whole check -> charge -> create
         // sequence (admin grant locks the same row), so simultaneous
         // subscribes/grants cannot both pass the active check and
@@ -109,6 +110,7 @@ final class SubscriptionService
      */
     public function renew(Subscription $subscription): Subscription
     {
+        $this->assertSelfServeEnabled();
         // Lock user -> subscription and re-read ends_at inside, so two
         // simultaneous renewals serialise: each charge extends the
         // then-current end by a month (the sequential outcome) instead
@@ -183,6 +185,27 @@ final class SubscriptionService
      * BrandPro and SponsorPremium have no mode restriction. A null
      * active_mode reads as Creator, matching the rest of the app.
      */
+    /**
+     * Stub-billing gate (2026-12-26): while the gateway is the stub
+     * (no real charge), self-serve subscribe/renew must not activate
+     * or extend a paid subscription for free. Default OFF in config;
+     * admin manual grant (SubscriptionAdminController::grant) does not
+     * pass through here and stays available, and existing active
+     * subscriptions are untouched. A live gateway also satisfies the
+     * gate even if the flag was left off.
+     */
+    private function assertSelfServeEnabled(): void
+    {
+        if ((bool) config('trendstar.subscriptions.self_serve_enabled', false) || $this->gateway->isLive()) {
+            return;
+        }
+
+        throw new InvalidArgumentException(
+            'Online subscription payment is not open yet, so this subscription cannot be started or renewed here. '
+            .'No payment was taken. Please contact TrendStar support to arrange it manually.'
+        );
+    }
+
     private function assertPlanAvailableInMode(User $user, SubscriptionPlan $plan): void
     {
         if ($plan === SubscriptionPlan::CreatorBoost && ($user->active_mode ?? Mode::Creator) !== Mode::Creator) {

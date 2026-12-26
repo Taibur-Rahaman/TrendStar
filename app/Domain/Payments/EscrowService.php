@@ -7,6 +7,7 @@ use App\Domain\Deals\MonthlyDealCounter;
 use App\Domain\Money\CommissionCalculator;
 use App\Domain\Referral\ReferralLedgerService;
 use App\Domain\Verification\PayoutIdentityCheck;
+use App\Domain\Verification\PayoutMethodGate;
 use App\Models\Deal;
 use App\Models\DealMilestone;
 use App\Models\EscrowHold;
@@ -171,6 +172,11 @@ final class EscrowService
         }
         $payouts = 0;
         foreach ($deal->payouts()->where('status', 'queued')->whereNotIn('user_id', $heldIds)->get() as $payout) {
+            // #39: never release to an unverified payout method.
+            if (($reason = PayoutMethodGate::reasonForPayout($payout)) !== null) {
+                PayoutMethodGate::logBlocked('escrow.release_deal', $reason, ['deal_id' => $deal->id, 'payout_id' => $payout->id, 'user_id' => $payout->user_id]);
+                continue;
+            }
             $payout->forceFill(['status' => 'ready', 'released_at' => $now])->save();
             if ($payout->deal_milestone_id) {
                 DealMilestone::query()->whereKey($payout->deal_milestone_id)->update(['status' => 'released', 'released_at' => $now]);
@@ -249,6 +255,13 @@ final class EscrowService
         $holds = 0;
         foreach (EscrowHold::query()->where('status', 'held')->whereNotNull('release_at')->where('release_at', '<=', $now)
             ->whereDoesntHave('deal', fn ($q) => $q->whereIn('creator_user_id', $heldIds))->get() as $hold) {
+            // #39: hold stays held while the creator's destination
+            // payout method is unverified (mirrors the held-user rule).
+            $hold->loadMissing('deal');
+            if (($reason = PayoutMethodGate::reasonForUser((int) $hold->deal->creator_user_id)) !== null) {
+                PayoutMethodGate::logBlocked('escrow.release_due.hold', $reason, ['deal_id' => $hold->deal_id, 'escrow_hold_id' => $hold->id]);
+                continue;
+            }
             // Lock + re-read each row so a concurrent release run
             // (scheduler vs admin button) cannot double-count it.
             $released = DeadlockRetry::transaction(function () use ($hold, $now) {
@@ -265,6 +278,11 @@ final class EscrowService
         }
         $payouts = 0;
         foreach (Payout::query()->where('status', 'queued')->whereNotNull('hold_release_at')->where('hold_release_at', '<=', $now)->whereNotIn('user_id', $heldIds)->get() as $payout) {
+            // #39: never release to an unverified payout method.
+            if (($reason = PayoutMethodGate::reasonForPayout($payout)) !== null) {
+                PayoutMethodGate::logBlocked('escrow.release_due.payout', $reason, ['deal_id' => $payout->deal_id, 'payout_id' => $payout->id, 'user_id' => $payout->user_id]);
+                continue;
+            }
             $released = DeadlockRetry::transaction(function () use ($payout, $now) {
                 Payout::query()->whereKey($payout->id)->lockForUpdate()->firstOrFail();
                 $payout->refresh();
@@ -304,6 +322,12 @@ final class EscrowService
         }
         if (in_array((int) $payout->user_id, User::heldIds(), true)) {
             throw new InvalidArgumentException('This account is on hold, so payouts are paused.');
+        }
+        // #39: final release (wallet credit + paid_out) also gated, in
+        // case the method was attached/unverified after release to ready.
+        if (($reason = PayoutMethodGate::reasonForPayout($payout)) !== null) {
+            PayoutMethodGate::logBlocked('escrow.confirm_receipt', $reason, ['deal_id' => $payout->deal_id, 'payout_id' => $payout->id, 'user_id' => $payout->user_id]);
+            throw new InvalidArgumentException($reason);
         }
         $payout->forceFill(['status' => 'paid_out', 'paid_out_at' => now()])->save();
         if ($payout->deal_milestone_id) {

@@ -85,6 +85,9 @@
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(300px,1fr));margin-top:16px;align-items:start">
         <div class="glass panel">
             <h3>Escrow and payouts</h3>
+            @if (! empty($payoutBlockReason))
+                <p class="sm" style="margin-top:8px">{{ $payoutBlockReason }}</p>
+            @endif
             @forelse ($holds as $hold)
                 <div class="row sb sm" style="padding:8px 0;border-top:1px solid var(--line)"><span>Hold · {{ $hold->status }}</span><span class="mono">{{ \App\Support\Money::format((int) $hold->amount_minor, $deal->currency) }}</span></div>
             @empty

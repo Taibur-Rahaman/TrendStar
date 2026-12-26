@@ -1,6 +1,9 @@
 <x-app-shell title="Subscriptions" active="Subscriptions">
 <div class="wrap" style="padding-bottom:48px">
     <div class="h-sec" style="margin-top:20px"><h2>Subscriptions</h2><span class="mute sm">Monthly plans with no extra fees</span></div>
+    @unless ($selfServeEnabled ?? false)
+        <div class="glass camp" style="margin-bottom:16px"><p class="sm" style="margin:0">Online subscription payment is not open yet, so plans cannot be started or renewed here right now. Existing subscriptions keep working until their end date. Please contact TrendStar support to arrange a plan manually.</p></div>
+    @endunless
 
     <div class="grid grid3" style="grid-template-columns:repeat(3,1fr);align-items:start">
         @foreach ($plans as $plan)
@@ -21,6 +24,7 @@
                 @if ($plan->isPriceUndecided())
                     <p class="sm mute" style="margin-top:12px">Price to be set / no charge was made. Subscribing now records a BDT 0 payment and gives you full access until the price is set.</p>
                 @endif
+                @if ($selfServeEnabled ?? false)
                 <form method="post" action="{{ route('subscriptions.store') }}" style="margin-top:16px">
                     @csrf
                     <input type="hidden" name="plan" value="{{ $plan->value }}">
@@ -34,6 +38,7 @@
                     @endif
                     <button class="btn dk sm" type="submit" style="width:100%;justify-content:center">Subscribe</button>
                 </form>
+                @endif
             </article>
         @endforeach
     </div>
@@ -53,7 +58,9 @@
                 </div>
                 <div class="row gap8">
                     @if ($subscription->status === 'active')
+                        @if ($selfServeEnabled ?? false)
                         <form method="post" action="{{ route('subscriptions.renew', $subscription) }}">@csrf<button class="btn gh sm" type="submit">Renew</button></form>
+                        @endif
                         @unless ($subscription->cancel_at_period_end)
                             <form method="post" action="{{ route('subscriptions.destroy', $subscription) }}">@csrf @method('DELETE')<button class="btn gh sm" type="submit">Cancel at period end</button></form>
                         @endunless

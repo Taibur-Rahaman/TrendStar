@@ -3,6 +3,7 @@
 namespace App\Domain\Deals;
 
 use App\Domain\Referral\ReferralLedgerService;
+use App\Domain\Verification\PayoutMethodGate;
 use App\Models\Deal;
 use App\Models\User;
 use App\Support\DeadlockRetry;
@@ -14,7 +15,8 @@ use Illuminate\Support\Collection;
  * the payout lane sends the bKash/Nagad transfer at release; this only
  * moves the deal to paid_out. Blocked deals stay in_hold:
  *  - clipping deal flagged for fake views (admin only clears it);
- *  - clipping video deleted during the hold.
+ *  - clipping video deleted during the hold;
+ *  - #39: creator's destination payout method is unverified.
  */
 final class PayoutRelease
 {
@@ -35,6 +37,9 @@ final class PayoutRelease
         $heldIds = User::heldIds();
 
         foreach ($due as $deal) {
+            if (($reason = PayoutMethodGate::reasonForDeal($deal)) !== null) {
+                PayoutMethodGate::logBlocked('deal.payout_release_due', $reason, ['deal_id' => $deal->id, 'user_id' => $deal->creator_user_id]);
+            }
             // Lock + re-read per deal so a concurrent release run or
             // payout confirm cannot transition/record the deal twice.
             $didRelease = DeadlockRetry::transaction(function () use ($deal, $heldIds, $now) {
@@ -70,9 +75,36 @@ final class PayoutRelease
         return $released;
     }
 
+    /** Admin-visible reason this deal's payout cannot release, if any. */
+    public static function blockReason(Deal $deal): ?string
+    {
+        if (in_array((int) $deal->creator_user_id, User::heldIds(), true)) {
+            return 'Payout blocked: the creator account is on hold.';
+        }
+
+        $reason = PayoutMethodGate::reasonForDeal($deal);
+        if ($reason !== null) {
+            return $reason;
+        }
+
+        $clipping = $deal->clippingDeal;
+        if ($clipping !== null && $clipping->fake_view_flagged) {
+            return 'Payout blocked: clipping deal flagged for fake views.';
+        }
+        if ($clipping !== null && $clipping->isDeletedDuringHold()) {
+            return 'Payout blocked: clipping video deleted during the hold.';
+        }
+
+        return null;
+    }
+
     public static function isBlocked(Deal $deal): bool
     {
         if (in_array((int) $deal->creator_user_id, User::heldIds(), true)) {
+            return true;
+        }
+
+        if (PayoutMethodGate::reasonForDeal($deal) !== null) {
             return true;
         }
 
